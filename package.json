@@ -1,0 +1,27 @@
+{
+  "name": "hero-project",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo do Hero Project — RPG assíncrono/idle de super-heróis em orientação horizontal (Hero Zero style).",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n shared,api,web -c cyan,green,yellow \"npm run dev:shared\" \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:shared": "npm --workspace @hero/shared run dev",
+    "dev:api": "npm --workspace @hero/api run dev",
+    "dev:web": "npm --workspace @hero/mobile-web run dev",
+    "build": "npm --workspace @hero/shared run build && npm --workspace @hero/api run build && npm --workspace @hero/mobile-web run build",
+    "typecheck": "npm --workspace @hero/shared run build && npm --workspace @hero/api run typecheck && npm --workspace @hero/mobile-web run typecheck",
+    "test": "npm --workspace @hero/shared run build && npm --workspace @hero/shared run test && npm --workspace @hero/api run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

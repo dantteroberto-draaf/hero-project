@@ -1,0 +1,10 @@
+{
+  "name": "Hero Project",
+  "short_name": "Hero Project",
+  "description": "RPG assíncrono de super-heróis brasileiros em estilo HQ Pop.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#111827",
+  "theme_color": "#111827"
+}
