@@ -16,7 +16,7 @@
 | **Tom e Temática** | **Sátira cômica brasileira**: itens, títulos, missões e vilões bem-humorados baseados no **folclore brasileiro** e cenários inspirados em regiões/bairros do Brasil (com possibilidade de expandir para outras regiões no futuro). |
 | **Direção de Arte** | **HQ / Quadrinhos Pop** (contornos pretos marcantes, cores vibrantes, sombras chapadas, onomatopeias em combate). |
 | **Nome Oficial** | *Em aberto* (não bloqueia o início do código — usar slug provisório no repositório). |
-| **Plataformas e Fluxo de Teste** | **Mobile-first** (foco principal), com **Web** usando o mesmo código responsivo. O dev não possui celular Android, então todo o desenvolvimento inicial precisa ser **100% testável no navegador do PC**. |
+| **Plataformas e Fluxo de Teste** | **Orientação horizontal (landscape 16:9, estilo *Hero Zero*)** para **Mobile** (via Capacitor) e **Web** usando o mesmo código responsivo. O dev não possui celular Android, então todo o desenvolvimento inicial precisa ser **100% testável no navegador do PC**. |
 | **Stack Tecnológica** | **Frontend:** React + TypeScript + Tailwind CSS + Vite + **Capacitor** (empacotamento mobile futuro).<br>**Backend:** API autoritativa em **Node.js + TypeScript** (Fastify).<br>**Dados/Auth/Storage:** **Supabase** (PostgreSQL + Auth + Storage).<br>**Estrutura:** Monorepo (`apps/mobile-web`, `apps/api`, `packages/shared`, `supabase/migrations`). |
 | **Atributos do Herói** | **Força** (dano), **Resistência** (HP e mitigação), **Malandragem** (crítico e esquiva) e **Sorte** (efeito especial em combate + qualidade de drops). |
 | **Regra Chave de Combate** | Combate assíncrono 100% calculado no servidor. **Força** e **Resistência** escalam por valor bruto/mitigação, enquanto **Malandragem** e **Sorte** são calculadas **comparativamente contra o adversário** (razão relativa Atacante vs. Defensor com suavização `+50` e `clamp`). |
@@ -42,7 +42,7 @@
 * Inicializar workspaces (`npm` ou `pnpm` workspaces) com:
   * `packages/shared`: tipos compartilhados (`Hero`, `ItemTemplate`, `DuelLog`, `Booster`, etc.) e constantes.
   * `apps/api`: servidor **Fastify + TypeScript** com validação (Zod) e cliente Supabase (Service Role).
-  * `apps/mobile-web`: **Vite + React + TypeScript + Tailwind CSS** configurado com container mobile-first (testável no navegador) + configuração inicial do **Capacitor**.
+  * `apps/mobile-web`: **Vite + React + TypeScript + Tailwind CSS** configurado com container **horizontal/landscape (16:9, estilo *Hero Zero*)** testável no navegador + configuração inicial do **Capacitor**.
 
 ---
 
@@ -78,9 +78,10 @@ Construir as rotas autenticadas (validando JWT do Supabase):
 
 ---
 
-### Passo 5 — Interface Mobile-First Jogável no Navegador
-Montar o app React em estética **HQ / Quadrinhos Pop** (bordas pretas, sombras sólidas deslocadas, cores vibrantes):
-* Navegação inferior estilo app mobile (`Herói`, `Missões`, `Treino`, `Duelos`, `Ranking`).
+### Passo 5 — Interface Horizontal Jogável no Navegador
+Montar o app React em estética **HQ / Quadrinhos Pop** (bordas pretas, sombras sólidas deslocadas, cores vibrantes) e **orientação horizontal (landscape 16:9, estilo *Hero Zero*)**:
+* Personagem no **centro da cena ilustrada** com painéis flutuantes translúcidos por cima, HUD superior flutuante e **dock inferior de ícones circulares** (`Herói`, `Dona Márcia`, `Duelos`, `Missões`, `Treino`, `Energéticos`, `Ranking`).
+* Treinos consomem **Energia de Treino** (`10`/dia, sem custo de Pilas) e a aba **Lojinha da Dona Márcia** traz 9 ofertas aleatórias com refresh grátis `1x/dia` ou imediato por `2` Churros.
 * Componente `<HeroCanvas />` com 2 poses em SVG modular que já reflete os itens equipados/transmog.
 * Telas funcionais conectadas à API real (com timers regressivos ao vivo e visualizador de duelo turno a turno com onomatopeias de HQ).
 

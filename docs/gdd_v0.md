@@ -52,8 +52,12 @@ Cada jogador cria seu super-herói (aparência base + nome + título cômico). O
 * **Recarga Instantânea de Energia e Coragem:** Caso o jogador não queira esperar a regeneração natural, pode comprar recarga instantânea de **Energia** (missões) e **Coragem** (duelos) usando **Pilas** (moeda comum), com limite de **até 2 recargas por dia** — mantendo o progresso ágil sem virar *pay-to-win*.
 
 ### 3.3. Treinos
-* Sistema para evoluir os 4 atributos base usando sessões cronometradas (com limite diário de unidades de treino para evitar *grind* infinito).
+* Sistema para evoluir os 4 atributos base usando sessões cronometradas que consomem **Energia de Treino** (`10`/dia, renova às 00h BRT) — **não custa Pilas**.
 * O jogador escolhe qual atributo focar, moldando sua *build* (ex.: tanque de Resistência vs. crítico de Malandragem).
+
+### 3.3.1. Lojinha da Dona Márcia
+* Vitrine com **9 ofertas aleatórias (grade 3×3)** de equipamentos (maioria em **Pilas**, raras/épicas eventualmente em **Churros**).
+* Botão **"Novas Ofertas!"**: **grátis 1 vez por dia** (reset às 00h BRT) ou atualização imediata gastando **2 Churros**.
 
 ### 3.4. Duelos (PvP Assíncrono) e Revanche
 * Combate automático por turnos **calculado 100% no servidor** (evita trapaças) e reproduzido com animação/log divertido na tela.
@@ -135,7 +139,7 @@ O jogador pode manter até **1 energético ativo de cada categoria** simultaneam
 ## 7. Arquitetura Técnica (Planejamento Inicial)
 
 * **Frontend (Mobile-first + Web):** React + TypeScript + Tailwind CSS.
-  * Layout desenhado em proporção vertical de celular (centralizado em container mobile quando aberto no desktop, ou layout adaptativo simples).
+  * Layout desenhado em **orientação horizontal (landscape 16:9, estilo *Hero Zero*)**, adaptável a celulares na horizontal (via Capacitor) e navegadores desktop.
   * **Capacitor** para empacotar como Android/iOS mantendo 100% do desenvolvimento testável no navegador do PC.
   * **Rive (`@rive-app/react-canvas`)** ou SVG em camadas para o personagem e poses.
 * **Backend e Banco de Dados:** Node.js/TypeScript + **Supabase** (PostgreSQL + Auth + Storage + Edge Functions ou API Node dedicada).
