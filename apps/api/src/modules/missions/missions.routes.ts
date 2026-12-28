@@ -6,6 +6,7 @@ import {
   calculatePveDropBonus,
   calculateSellPricePilas,
   estimateItemBasePilasValue,
+  getMissionEnemyVisual,
   getRegionById,
   getRegionUnlockLevel,
   rollScaledItemBonusStats,
@@ -179,16 +180,6 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
 
     if (template.type === 'combat' && template.enemyConfig) {
       const enemy = template.enemyConfig;
-      const hash = [...template.id].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-      const enemyHairs = ['espetado', 'moicano', 'topete_elvis', 'anime_sasuke', 'curto_classico', 'black_power'];
-      const enemySkins = ['#f1c27d', '#e0ac69', '#c68642', '#f9d5b2'];
-      const enemyGear = [
-        'suit_sindico_plantao',
-        'suit_gari_reluzente',
-        'suit_vaqueiro_cosmico',
-        'suit_junino_remendado',
-      ];
-      const enemySuits = ['#7f1d1d', '#312e81', '#064e3b', '#581c87', '#1e293b'];
       combatLog = simulateCombat(
         combatant,
         {
@@ -203,26 +194,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
             sorte: enemy.sorte,
           },
           weaponDamage: enemy.weaponDamage,
-          visual: {
-            poseId: hash % 2 === 0 ? 'punho_erguido' : 'disparo_teia',
-            avatarConfig: {
-              gender: hash % 5 === 0 ? 'feminino' : 'masculino',
-              skinTone: enemySkins[hash % enemySkins.length]!,
-              hairStyle: enemyHairs[hash % enemyHairs.length]!,
-              hairColor: hash % 3 === 0 ? '#dc2626' : '#1f2937',
-              faceStyle: 'serio',
-              eyeStyle: 'determinado',
-              eyebrowStyle: 'brava',
-              mouthStyle: 'determinado',
-              suitPrimaryColor: enemySuits[hash % enemySuits.length]!,
-              suitSecondaryColor: '#facc15',
-            },
-            equippedAssetKeys: {
-              suit: enemyGear[hash % enemyGear.length]!,
-              belt: hash % 3 === 0 ? 'belt_campeao_bairro' : 'belt_fivela_rodeio',
-              weapon: hash % 2 === 0 ? 'weapon_chinelo_arremesso' : 'weapon_vassoura_piacava_turbo',
-            },
-          },
+          visual: getMissionEnemyVisual(template.id),
         },
         { seed: activeMission.id },
       );

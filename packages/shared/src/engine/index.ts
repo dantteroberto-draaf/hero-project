@@ -8,3 +8,4 @@ export * from './team.js';
 export * from './patrol.js';
 export * from './achievements.js';
 export * from './pets.js';
+export * from './enemies.js';

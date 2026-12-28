@@ -1,8 +1,8 @@
 import { getDailyRefillCost } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CombatViewer } from '../components/CombatViewer';
-import { ActiveMissionPanel, MissionResultPanel } from '../components/MissionPanels';
+import { ActiveMissionPanel, MissionBriefingPanel, MissionResultPanel } from '../components/MissionPanels';
 import {
   useCancelMission,
   useClaimMission,
@@ -66,6 +66,11 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
   const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
   const [lastClaim, setLastClaim] = useState<(MissionClaimResponse & { missionTitle: string }) | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const closeBriefing = useCallback(() => {
+    setSelectedMissionId(null);
+    setErrorMsg(null);
+  }, []);
 
   const regions = data?.regions ?? [];
   const activeMission = data?.activeMission ?? null;
@@ -251,77 +256,28 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
         <MissionResultPanel result={lastClaim} title={lastClaim.missionTitle} onClose={() => setLastClaim(null)} />
       )}
 
-      {errorMsg && !busy && (
+      {errorMsg && !busy && !selectedMission && (
         <div className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-lg border-2 border-red-400 bg-red-950/95 px-3 py-1.5 text-xs xl:text-sm font-bold text-red-100 shadow-lg">
           {errorMsg}
         </div>
       )}
 
-      {/* Selected Pin Detail Card */}
-      {selectedMission && (
-        <div className="hq-card absolute bottom-20 right-4 z-25 w-72 bg-slate-950/92 p-3 text-white backdrop-blur-md">
-          <div className="mb-1 flex items-start justify-between gap-2">
-            <div>
-              <span
-                className={`rounded px-1.5 py-0.5 text-[9px] xl:text-xs font-black uppercase ${
-                  selectedMission.type === 'combat'
-                    ? 'bg-rose-500 text-white'
-                    : 'bg-emerald-400 text-slate-950'
-                }`}
-              >
-                {selectedMission.type === 'combat' ? 'Missão de Combate' : 'Missão de Tempo'}
-              </span>
-              <h2 className="hq-title mt-1 text-xl leading-tight text-yellow-300">
-                {selectedMission.title}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedMissionId(null)}
-              className="cursor-pointer rounded p-0.5 text-slate-300 hover:bg-slate-800"
-            >
-              <UiIcon name="close" />
-            </button>
-          </div>
-
-          <p className="text-[11px] xl:text-sm leading-snug text-slate-200">{selectedMission.description}</p>
-
-          {selectedMission.enemyConfig && (
-            <div className="mt-2 rounded border border-rose-400/50 bg-rose-950/60 px-2 py-1 text-[10px] xl:text-[13px] font-bold text-rose-200">
-              Inimigo: <strong>{selectedMission.enemyConfig.name}</strong>
-            </div>
-          )}
-
-          <div className="mt-2 flex items-center justify-between rounded bg-slate-900 px-2 py-1 text-[10px] xl:text-[13px] font-bold">
-            <span className="flex items-center gap-1 text-amber-300">
-              <UiIcon name="zap" />
-              {selectedMission.energyCost} • {selectedMission.durationSeconds}s
-            </span>
-            <span className="text-emerald-300">
-              +{selectedMission.baseXp} XP • +{selectedMission.basePilas} Pilas
-            </span>
-          </div>
-
-          <button
-            type="button"
-            disabled={
-              !selectedMission.unlocked ||
-              startMission.isPending
-            }
-            onClick={() => {
-              setErrorMsg(null);
-              startMission.mutate(selectedMission.id, {
-                onSuccess: () => setSelectedMissionId(null),
-                onError: (e) => setErrorMsg(e.message),
-              });
-            }}
-            className="hq-button mt-2 w-full cursor-pointer bg-emerald-500 py-1.5 text-xs xl:text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {!selectedMission.unlocked
-              ? `Região bloqueada`
-              : 'Iniciar Missão!'}
-          </button>
-        </div>
+      {selectedMission && !lastClaim && (
+        <MissionBriefingPanel
+          heroData={heroData}
+          template={selectedMission}
+          energy={data?.energy.current ?? 0}
+          errorMsg={errorMsg}
+          isStarting={startMission.isPending}
+          onStart={() => {
+            setErrorMsg(null);
+            startMission.mutate(selectedMission.id, {
+              onSuccess: () => setSelectedMissionId(null),
+              onError: (e) => setErrorMsg(e.message),
+            });
+          }}
+          onClose={closeBriefing}
+        />
       )}
 
       {lastClaim?.combatLog && (

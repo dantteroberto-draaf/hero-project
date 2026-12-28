@@ -385,3 +385,9 @@ body,
 .combat-strike-lr { animation: combatStrikeLR 360ms ease-out forwards; }
 .combat-strike-rl { animation: combatStrikeRL 360ms ease-out forwards; }
 .combat-arena-shake { animation: combatArenaShake 360ms ease-out; }
+
+@media (max-height: 560px) {
+  .mission-track {
+    height: 24px;
+  }
+}
