@@ -6,10 +6,13 @@ import type {
   BoosterTier,
   BoosterType,
   CombatLog,
+  DailyPatrolRecord,
   DuelRecord,
   Hero,
   HeroBooster,
   HeroInventoryItem,
+  HeroMessage,
+  HeroMessageKind,
   HeroStats,
   ItemTemplate,
   MissionStatus,
@@ -17,6 +20,18 @@ import type {
   Pose,
   ShopOffer,
   StatKey,
+  Team,
+  TeamBattle,
+  TeamBattleLog,
+  TeamBattleParticipant,
+  TeamBattleStatus,
+  TeamChatMessage,
+  TeamEmblemConfig,
+  TeamInvite,
+  TeamInviteStatus,
+  TeamMember,
+  TeamRankingEntry,
+  TeamRole,
   TrainingStatus,
 } from '@hero/shared';
 
@@ -54,6 +69,8 @@ export interface CreateHeroRecordInput {
 
 export interface HeroPatch {
   title?: string;
+  bio?: string;
+  avatarConfig?: AvatarConfig;
   level?: number;
   xp?: number;
   pilas?: number;
@@ -70,8 +87,21 @@ export interface HeroPatch {
   dailyTrainingResetAt?: string;
   trainingEnergy?: number;
   shopFreeRefreshUsedAt?: string | null;
+  patrolStreak?: number;
+  patrolBestStreak?: number;
+  patrolLastCompletedDate?: string | null;
   stats?: Partial<HeroStats>;
   activePoseId?: string;
+  teamId?: string | null;
+}
+
+export interface CreateHeroMessageInput {
+  heroId: string;
+  kind: HeroMessageKind;
+  title: string;
+  body: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface CreateActiveMissionInput {
@@ -129,6 +159,83 @@ export interface CreateShopOfferInput {
   priceChurros: number;
 }
 
+export interface CreateTeamRecordInput {
+  name: string;
+  motto: string;
+  emblemConfig: TeamEmblemConfig;
+  leaderId: string;
+  honor?: number;
+  isOpen?: boolean;
+  createdAt: string;
+}
+
+export interface TeamPatch {
+  motto?: string;
+  emblemConfig?: TeamEmblemConfig;
+  leaderId?: string | null;
+  honor?: number;
+  isOpen?: boolean;
+  treasuryPilas?: number;
+  treasuryChurros?: number;
+  upgradeCapacityLevel?: number;
+  upgradeMissionRewardsLevel?: number;
+  upgradeRegenLevel?: number;
+  upgradeSkillsLevel?: number;
+}
+
+export interface AddTeamMemberInput {
+  teamId: string;
+  heroId: string;
+  role: TeamRole;
+  joinedAt: string;
+}
+
+export interface TeamMemberPatch {
+  role?: TeamRole;
+  donatedPilas?: number;
+  donatedChurros?: number;
+}
+
+export interface CreateTeamInviteInput {
+  teamId: string;
+  invitedHeroId: string;
+  invitedByHeroId: string;
+  createdAt: string;
+}
+
+export interface CreateTeamMessageInput {
+  teamId: string;
+  heroId: string;
+  heroName: string;
+  heroRole: TeamRole;
+  content: string;
+  createdAt: string;
+}
+
+export interface CreateTeamBattleInput {
+  attackerTeamId: string;
+  defenderTeamId: string;
+  scheduledByHeroId: string;
+  scheduledAt: string;
+  startsAt: string;
+}
+
+export interface TeamBattlePatch {
+  status?: TeamBattleStatus;
+  winnerTeamId?: string | null;
+  attackerHonorDelta?: number;
+  defenderHonorDelta?: number;
+  battleLog?: TeamBattleLog | null;
+  resolvedAt?: string | null;
+}
+
+export interface AddTeamBattleParticipantInput {
+  battleId: string;
+  teamId: string;
+  heroId: string;
+  checkedInAt: string;
+}
+
 export interface GameRepository {
   // Heroes
   findHeroByUserId(userId: string): Promise<Hero | null>;
@@ -180,6 +287,7 @@ export interface GameRepository {
 
   // Duels
   listDuelOpponents(excludeHeroId: string, targetHonor: number, limit: number): Promise<PublicHeroSummary[]>;
+  findDuelById(duelId: string): Promise<DuelRecord | null>;
   findQualifyingRevengeDuel(
     attackerId: string,
     defenderId: string,
@@ -187,6 +295,19 @@ export interface GameRepository {
   ): Promise<DuelRecord | null>;
   createDuel(input: CreateDuelInput): Promise<DuelRecord>;
   listRecentDuelsForHero(heroId: string, limit: number): Promise<DuelRecord[]>;
+
+  // Daily Patrol (Patrulha do Dia)
+  getDailyPatrolProgress(heroId: string, patrolDateBrt: string): Promise<DailyPatrolRecord>;
+  upsertDailyPatrolProgress(record: DailyPatrolRecord): Promise<DailyPatrolRecord>;
+
+  // Hero Inbox (Correio do Herói)
+  listHeroMessages(heroId: string, limit: number): Promise<HeroMessage[]>;
+  countUnreadHeroMessages(heroId: string): Promise<number>;
+  createHeroMessage(input: CreateHeroMessageInput): Promise<HeroMessage>;
+  markHeroMessageRead(heroId: string, messageId: string): Promise<HeroMessage | null>;
+  markAllHeroMessagesRead(heroId: string): Promise<void>;
+  deleteHeroMessage(heroId: string, messageId: string): Promise<void>;
+  markRevengeUsedOnMessages(heroId: string, attackerId: string): Promise<void>;
 
   // Rankings
   listPlayerRankings(limit: number, offset: number): Promise<PlayerRankingEntry[]>;
@@ -200,4 +321,41 @@ export interface GameRepository {
   ): Promise<ShopOffer[]>;
   findHeroShopOfferById(heroId: string, offerId: string): Promise<ShopOffer | null>;
   markShopOfferPurchased(heroId: string, offerId: string): Promise<ShopOffer>;
+
+  // Teams
+  findTeamById(teamId: string): Promise<Team | null>;
+  findTeamByNameCaseInsensitive(name: string): Promise<Team | null>;
+  listTeams(limit: number, offset: number): Promise<TeamRankingEntry[]>;
+  listTeamRankings(limit: number, offset: number): Promise<TeamRankingEntry[]>;
+  findTeamRank(teamId: string): Promise<number | null>;
+  createTeam(input: CreateTeamRecordInput): Promise<Team>;
+  updateTeam(teamId: string, patch: TeamPatch): Promise<Team>;
+  deleteTeam(teamId: string): Promise<void>;
+
+  // Team Members
+  listTeamMembers(teamId: string): Promise<TeamMember[]>;
+  findTeamMemberByHeroId(heroId: string): Promise<TeamMember | null>;
+  addTeamMember(input: AddTeamMemberInput): Promise<TeamMember>;
+  updateTeamMember(teamId: string, heroId: string, patch: TeamMemberPatch): Promise<TeamMember>;
+  removeTeamMember(teamId: string, heroId: string): Promise<void>;
+
+  // Team Invites
+  listTeamInvitesForHero(heroId: string): Promise<TeamInvite[]>;
+  listPendingTeamInvitesForTeam(teamId: string): Promise<TeamInvite[]>;
+  findTeamInviteById(inviteId: string): Promise<TeamInvite | null>;
+  createTeamInvite(input: CreateTeamInviteInput): Promise<TeamInvite>;
+  updateTeamInviteStatus(inviteId: string, status: TeamInviteStatus): Promise<TeamInvite>;
+
+  // Team Chat
+  listTeamMessages(teamId: string, limit: number): Promise<TeamChatMessage[]>;
+  createTeamMessage(input: CreateTeamMessageInput): Promise<TeamChatMessage>;
+
+  // Team Battles
+  listTeamBattlesForTeam(teamId: string, limit: number): Promise<TeamBattle[]>;
+  listScheduledTeamBattlesDue(nowIso: string): Promise<TeamBattle[]>;
+  findTeamBattleById(battleId: string): Promise<TeamBattle | null>;
+  createTeamBattle(input: CreateTeamBattleInput): Promise<TeamBattle>;
+  updateTeamBattle(battleId: string, patch: TeamBattlePatch): Promise<TeamBattle>;
+  addTeamBattleParticipant(input: AddTeamBattleParticipantInput): Promise<TeamBattleParticipant>;
+  removeTeamBattleParticipant(battleId: string, heroId: string): Promise<void>;
 }

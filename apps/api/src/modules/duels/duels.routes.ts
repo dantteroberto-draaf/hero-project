@@ -4,6 +4,8 @@ import {
   REVENGE_WINDOW_HOURS,
   calculateDuelRewards,
   calculateEffectiveStats,
+  calculateTeamBonuses,
+  extractVisualAssetKeys,
   simulateCombat,
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
@@ -13,6 +15,7 @@ import {
   loadConsolidatedHero,
 } from '../heroes/hero-state.service.js';
 import { HttpError } from '../http-error.js';
+import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 
 const attackSchema = z.object({
@@ -82,23 +85,31 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       }
     }
 
-    const [attackerInventory, defenderInventory, defenderBoosters] = await Promise.all([
-      repo.listHeroInventory(attacker.id),
-      repo.listHeroInventory(defender.id),
-      repo.listHeroBoosters(defender.id),
-    ]);
+    const [attackerInventory, defenderInventory, defenderBoosters, defenderTeamMember] =
+      await Promise.all([
+        repo.listHeroInventory(attacker.id),
+        repo.listHeroInventory(defender.id),
+        repo.listHeroBoosters(defender.id),
+        repo.findTeamMemberByHeroId(defender.id),
+      ]);
 
+    const defenderTeam = defenderTeamMember
+      ? await repo.findTeamById(defenderTeamMember.teamId)
+      : null;
+    const defenderTeamBonuses = calculateTeamBonuses(defenderTeam);
     const defenderSkillsBooster = getActiveBoosterByType(defenderBoosters, 'skills', now);
 
     const attackerEffective = calculateEffectiveStats({
       baseStats: attacker.stats,
       equippedItems: attackerInventory,
       skillsBoosterPercent: state.skillsBoosterPercent,
+      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
     });
     const defenderEffective = calculateEffectiveStats({
       baseStats: defender.stats,
       equippedItems: defenderInventory,
       skillsBoosterPercent: defenderSkillsBooster?.bonusPercent ?? 0,
+      teamSkillsBonusPercent: defenderTeamBonuses.skillsBaseBonusPercent,
     });
 
     const seed = `${attacker.id}:${defender.id}:${nowIso}`;
@@ -111,6 +122,11 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
         stats: attackerEffective.stats,
         weaponDamage: attackerEffective.weaponDamage,
         specialEffects: attackerEffective.specialEffects,
+        visual: {
+          poseId: attacker.activePoseId,
+          avatarConfig: attacker.avatarConfig,
+          equippedAssetKeys: extractVisualAssetKeys(attackerInventory),
+        },
       },
       {
         id: defender.id,
@@ -120,6 +136,11 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
         stats: defenderEffective.stats,
         weaponDamage: defenderEffective.weaponDamage,
         specialEffects: defenderEffective.specialEffects,
+        visual: {
+          poseId: defender.activePoseId,
+          avatarConfig: defender.avatarConfig,
+          equippedAssetKeys: extractVisualAssetKeys(defenderInventory),
+        },
       },
       { seed },
     );
@@ -163,6 +184,34 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       createdAt: nowIso,
     });
 
+    await recordPatrolActivity(repo, attacker.id, 'duels', now);
+    if (body.isRevenge) {
+      await repo.markRevengeUsedOnMessages(attacker.id, defender.id);
+    }
+
+    const defenderWon = !attackerWon;
+    await repo.createHeroMessage({
+      heroId: defender.id,
+      kind: 'duel_defense',
+      title: defenderWon
+        ? `Defesa épica contra ${attacker.name}!`
+        : `${attacker.name} atacou sua base!`,
+      body: defenderWon
+        ? `${attacker.name} tentou a sorte contra você e saiu derrotado! (+${rewards.defenderHonorDelta} Honra)`
+        : `${attacker.name} venceu o duelo (${rewards.defenderHonorDelta} Honra). Você tem 24h para revidar com +25% de Honra!`,
+      metadata: {
+        duelId: duel.id,
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        attackerLevel: attacker.level,
+        defenderWon,
+        honorDelta: rewards.defenderHonorDelta,
+        revengeExpiresAt,
+        revengeUsed: false,
+      },
+      createdAt: nowIso,
+    });
+
     return reply.code(201).send({
       duel,
       won: attackerWon,
@@ -170,5 +219,24 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       combatLog,
       hero: updatedAttacker,
     });
+  });
+
+  fastify.get('/duels/:duelId', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const params = z.object({ duelId: z.string().trim().min(1) }).parse(request.params);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const duel = await repo.findDuelById(params.duelId);
+    if (!duel) {
+      throw new HttpError(404, 'DUEL_NOT_FOUND', 'Duelo não encontrado.');
+    }
+
+    if (duel.attackerId !== state.hero.id && duel.defenderId !== state.hero.id) {
+      throw new HttpError(403, 'DUEL_FORBIDDEN', 'Você não participou deste duelo.');
+    }
+
+    return { duel };
   });
 };

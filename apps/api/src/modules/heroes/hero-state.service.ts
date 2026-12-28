@@ -4,6 +4,7 @@ import {
   calculateHeroCourage,
   calculateHeroEnergy,
   calculateMaxHp,
+  calculateTeamBonuses,
   getBrtDateString,
   getXpForNextLevel,
   needsDailyReset,
@@ -11,7 +12,11 @@ import {
   type Hero,
   type HeroBooster,
   type LazyRegenResult,
+  type Team,
+  type TeamBonuses,
+  type TeamRole,
 } from '@hero/shared';
+import { loadHeroDailyPatrolState } from '../patrol/patrol.service.js';
 import type { GameRepository, HeroPatch } from '../../db/repository.js';
 import { HttpError } from '../http-error.js';
 
@@ -22,6 +27,9 @@ export interface ConsolidatedHeroState {
   allBoosters: HeroBooster[];
   activeBoosters: HeroBooster[];
   skillsBoosterPercent: number;
+  team: Team | null;
+  teamRole: TeamRole | null;
+  teamBonuses: TeamBonuses;
 }
 
 export function getActiveBoosterByType(
@@ -62,7 +70,13 @@ export async function consolidateHeroRecord(
   hero: Hero,
   now: Date,
 ): Promise<ConsolidatedHeroState> {
-  const allBoosters = await repo.listHeroBoosters(hero.id);
+  const [allBoosters, teamMember] = await Promise.all([
+    repo.listHeroBoosters(hero.id),
+    repo.findTeamMemberByHeroId(hero.id),
+  ]);
+  const team = teamMember ? await repo.findTeamById(teamMember.teamId) : null;
+  const teamBonuses = calculateTeamBonuses(team);
+
   const energyBooster = getBoosterRowByType(allBoosters, 'energy');
   const courageBooster = getBoosterRowByType(allBoosters, 'courage');
   const skillsBooster = getActiveBoosterByType(allBoosters, 'skills', now);
@@ -74,6 +88,7 @@ export async function consolidateHeroRecord(
     booster: energyBooster
       ? { bonusPercent: energyBooster.bonusPercent, expiresAt: energyBooster.expiresAt }
       : null,
+    teamBonusPercent: teamBonuses.regenBonusPercent,
   });
 
   const courageState = calculateHeroCourage({
@@ -83,6 +98,7 @@ export async function consolidateHeroRecord(
     booster: courageBooster
       ? { bonusPercent: courageBooster.bonusPercent, expiresAt: courageBooster.expiresAt }
       : null,
+    teamBonusPercent: teamBonuses.regenBonusPercent,
   });
 
   const patch: HeroPatch = {};
@@ -131,6 +147,9 @@ export async function consolidateHeroRecord(
     allBoosters,
     activeBoosters,
     skillsBoosterPercent: skillsBooster?.bonusPercent ?? 0,
+    team,
+    teamRole: teamMember?.role ?? null,
+    teamBonuses,
   };
 }
 
@@ -139,17 +158,21 @@ export async function buildFullHeroPayload(
   state: ConsolidatedHeroState,
   now: Date,
 ) {
-  const [inventory, unlockedPoseIds, activeMission, activeTraining] = await Promise.all([
-    repo.listHeroInventory(state.hero.id),
-    repo.listHeroPoseIds(state.hero.id),
-    repo.findRunningMission(state.hero.id),
-    repo.findRunningTraining(state.hero.id),
-  ]);
+  const [inventory, unlockedPoseIds, activeMission, activeTraining, unreadMessagesCount, patrolState] =
+    await Promise.all([
+      repo.listHeroInventory(state.hero.id),
+      repo.listHeroPoseIds(state.hero.id),
+      repo.findRunningMission(state.hero.id),
+      repo.findRunningTraining(state.hero.id),
+      repo.countUnreadHeroMessages(state.hero.id),
+      loadHeroDailyPatrolState(repo, state.hero, now),
+    ]);
 
   const effective = calculateEffectiveStats({
     baseStats: state.hero.stats,
     equippedItems: inventory,
     skillsBoosterPercent: state.skillsBoosterPercent,
+    teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
   });
 
   const maxHp = calculateMaxHp(effective.stats.resistencia, state.hero.level);
@@ -157,6 +180,16 @@ export async function buildFullHeroPayload(
 
   return {
     hero: state.hero,
+    team: state.team
+      ? {
+          id: state.team.id,
+          name: state.team.name,
+          honor: state.team.honor,
+          role: state.teamRole,
+          emblemConfig: state.team.emblemConfig,
+          bonuses: state.teamBonuses,
+        }
+      : null,
     xpToNextLevel: getXpForNextLevel(state.hero.level),
     maxHp,
     effectiveStats: effective,
@@ -180,6 +213,12 @@ export async function buildFullHeroPayload(
     },
     activeBoosters: state.activeBoosters,
     unlockedPoseIds,
+    unreadMessagesCount,
+    patrolSummary: {
+      claimableCount: patrolState.claimableCount,
+      streak: patrolState.streak,
+      bestStreak: patrolState.bestStreak,
+    },
     equippedItems: inventory.filter((item) => item.isEquipped),
     transmogItems: inventory.filter((item) => item.isTransmog),
     activeMission: activeMission

@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EQUIPMENT_SLOTS, type EnemyConfig } from '@hero/shared';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ITEMS } from './memory-repository.js';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(currentDir, '../../../../supabase/migrations');
@@ -20,6 +21,9 @@ const EXPECTED_TABLES = [
   'hero_boosters',
   'duels',
 ] as const;
+
+/** Slots do seed original; a migration 009 troca chest/legs por suit/belt. */
+const LEGACY_SLOTS = ['head', 'cape', 'chest', 'weapon', 'legs', 'boots'] as const;
 
 describe('supabase MVP migrations', () => {
   const schemaSql = readFileSync(resolve(migrationsDir, '001_initial_schema.sql'), 'utf-8');
@@ -82,7 +86,7 @@ describe('supabase MVP migrations', () => {
   it('seeds 15 items covering all 6 equipment slots', () => {
     const slotCounts = new Map<string, number>();
 
-    for (const slot of EQUIPMENT_SLOTS) {
+    for (const slot of LEGACY_SLOTS) {
       const regex = new RegExp(`'${slot}_[a-z0-9_]+',\\s*\\n\\s*'`, 'g');
       const count = (seedSql.match(regex) ?? []).length;
       slotCounts.set(slot, count);
@@ -130,6 +134,94 @@ describe('supabase MVP migrations', () => {
       'capital_cosmica',
     ]) {
       expect(regionsSql).toContain(`'${region}'`);
+    }
+  });
+
+  it('adds full teams system schema and RLS policies in migration 006', () => {
+    const teamsSql = readFileSync(
+      resolve(migrationsDir, '006_teams_system.sql'),
+      'utf-8',
+    );
+    expect(teamsSql).toContain('ADD COLUMN IF NOT EXISTS honor');
+    expect(teamsSql).toContain('ADD COLUMN IF NOT EXISTS treasury_churros');
+    expect(teamsSql).toContain('ADD COLUMN IF NOT EXISTS upgrade_regen_level');
+    expect(teamsSql).toContain('ADD COLUMN IF NOT EXISTS upgrade_skills_level');
+    expect(teamsSql).toContain('ADD COLUMN IF NOT EXISTS is_open');
+
+    for (const table of [
+      'team_members',
+      'team_invites',
+      'team_messages',
+      'team_battles',
+      'team_battle_participants',
+    ]) {
+      expect(teamsSql).toContain(`CREATE TABLE IF NOT EXISTS public.${table} (`);
+      expect(teamsSql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+      expect(teamsSql).toContain(
+        `REVOKE INSERT, UPDATE, DELETE ON public.${table} FROM anon, authenticated;`,
+      );
+    }
+  });
+
+  it('adds Phase 2 bio, patrol streak, poses, daily patrol, and hero messages in migration 007', () => {
+    const phase2Sql = readFileSync(
+      resolve(migrationsDir, '007_phase2_social_retention.sql'),
+      'utf-8',
+    );
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS bio');
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS patrol_streak');
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS patrol_best_streak');
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS patrol_last_completed_date');
+
+    for (const poseId of ['pouso_heroi', 'samba_heroico', 'pose_anime']) {
+      expect(phase2Sql).toContain(`'${poseId}'`);
+    }
+
+    for (const table of ['hero_daily_patrol', 'hero_messages']) {
+      expect(phase2Sql).toContain(`CREATE TABLE IF NOT EXISTS public.${table} (`);
+      expect(phase2Sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+      expect(phase2Sql).toContain(
+        `REVOKE INSERT, UPDATE, DELETE ON public.${table} FROM anon, authenticated;`,
+      );
+    }
+  });
+
+  it('replaces samba_heroico and pose_anime with the 4 new superhero poses in migration 008', () => {
+    const posesSql = readFileSync(
+      resolve(migrationsDir, '008_hero_poses_catalog.sql'),
+      'utf-8',
+    );
+    for (const poseId of [
+      'postura_poder',
+      'punho_erguido',
+      'disparo_teia',
+      'levitacao_heroica',
+    ]) {
+      expect(posesSql).toContain(`'${poseId}'`);
+    }
+    expect(posesSql).toContain("WHERE active_pose_id IN ('samba_heroico', 'pose_anime')");
+    expect(posesSql).toContain("DELETE FROM public.hero_poses");
+    expect(posesSql).toContain("DELETE FROM public.poses");
+  });
+
+  it('replaces chest/legs with suit/belt in migration 009, matching the in-memory catalog', () => {
+    const suitsSql = readFileSync(resolve(migrationsDir, '009_suits_and_belts.sql'), 'utf-8');
+    const slotList = EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
+    expect(suitsSql).toContain(`CHECK (slot IN (${slotList}))`);
+
+    const catalog = DEFAULT_ITEMS.filter((t) => t.slot === 'suit' || t.slot === 'belt');
+    expect(catalog).toHaveLength(12);
+    for (const t of catalog) {
+      expect(suitsSql).toContain(`'${t.id}'`);
+      expect(suitsSql).toContain(`'${t.name}'`);
+      expect(suitsSql).toContain(`'${t.flavorText}'`);
+      expect(suitsSql).toContain(
+        `${t.baseForca}, ${t.baseResistencia}, ${t.baseMalandragem}, ${t.baseSorte}, 0,`,
+      );
+    }
+    // Toda peça aposentada do seed tem uma substituta
+    for (const [, oldId] of seedSql.matchAll(/'((?:chest|legs)_[a-z_]+)',\s*\n/g)) {
+      expect(suitsSql).toMatch(new RegExp(`'${oldId}', '(?:suit|belt)_`));
     }
   });
 });

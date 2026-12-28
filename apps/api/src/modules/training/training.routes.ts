@@ -8,6 +8,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
 import { HttpError } from '../http-error.js';
+import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 
 const startTrainingSchema = z.object({
@@ -100,6 +101,7 @@ export const trainingRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
     });
 
     await repo.updateActiveTraining(activeTraining.id, { status: 'claimed' });
+    await recordPatrolActivity(repo, state.hero.id, 'training', now);
 
     return {
       statTarget: target,

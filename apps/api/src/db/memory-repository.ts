@@ -1,21 +1,34 @@
 import { randomUUID } from 'node:crypto';
 import {
+  HERO_POSE_CATALOG,
   INITIAL_HERO_HONOR,
   INITIAL_HERO_LEVEL,
   INITIAL_HERO_STATS,
+  INITIAL_TEAM_HONOR,
   MAX_COURAGE,
   MAX_ENERGY,
   MAX_TRAINING_ENERGY,
+  calculateTeamBonuses,
   type ActiveMission,
   type ActiveTraining,
+  type DailyPatrolRecord,
   type DuelRecord,
   type Hero,
   type HeroBooster,
   type HeroInventoryItem,
+  type HeroMessage,
   type ItemTemplate,
   type MissionTemplate,
   type Pose,
   type ShopOffer,
+  type Team,
+  type TeamBattle,
+  type TeamBattleParticipant,
+  type TeamChatMessage,
+  type TeamInvite,
+  type TeamMember,
+  type TeamRankingEntry,
+  type TeamRole,
 } from '@hero/shared';
 import type {
   GameRepository,
@@ -23,26 +36,12 @@ import type {
   PublicHeroSummary,
 } from './repository.js';
 
-const DEFAULT_POSES: Pose[] = [
-  {
-    id: 'maos_na_cintura',
-    name: 'Mãos na Cintura Clássica',
-    riveStateName: 'pose_hands_on_hips',
-    unlockSource: 'starter',
-  },
-  {
-    id: 'bracos_cruzados',
-    name: 'Braços Cruzados',
-    riveStateName: 'pose_arms_crossed',
-    unlockSource: 'starter',
-  },
-  {
-    id: 'pouso_heroi',
-    name: 'Pouso de Herói',
-    riveStateName: 'pose_hero_landing',
-    unlockSource: 'shop',
-  },
-];
+const DEFAULT_POSES: Pose[] = HERO_POSE_CATALOG.map((p) => ({
+  id: p.id,
+  name: p.name,
+  riveStateName: p.riveStateName,
+  unlockSource: p.unlockSource,
+}));
 
 const DEFAULT_MISSIONS: MissionTemplate[] = [
   {
@@ -462,7 +461,7 @@ const DEFAULT_MISSIONS: MissionTemplate[] = [
   },
 ];
 
-const DEFAULT_ITEMS: ItemTemplate[] = [
+export const DEFAULT_ITEMS: ItemTemplate[] = [
   // HEAD (3)
   {
     id: 'head_mascara_panela',
@@ -540,15 +539,15 @@ const DEFAULT_ITEMS: ItemTemplate[] = [
     weaponDamage: 0,
     specialEffectKey: 'heal_8pct',
   },
-  // CHEST (3)
+  // TRAJES (6)
   {
-    id: 'chest_regata_canelada_justica',
-    name: 'Regata Canelada da Justiça',
-    flavorText: 'Clássico absoluto do domingo brasileiro.',
-    slot: 'chest',
+    id: 'suit_uniforme_pelada',
+    name: 'Uniforme da Pelada de Domingo',
+    flavorText: 'A camisa é 10, o fôlego é de goleiro reserva.',
+    slot: 'suit',
     rarity: 'comum',
     minLevel: 1,
-    assetKey: 'chest_regata_canelada_justica',
+    assetKey: 'suit_uniforme_pelada',
     baseForca: 2,
     baseResistencia: 3,
     baseMalandragem: 0,
@@ -557,13 +556,28 @@ const DEFAULT_ITEMS: ItemTemplate[] = [
     specialEffectKey: null,
   },
   {
-    id: 'chest_colete_flanelinha_vip',
-    name: 'Colete Refletivo de Elite',
-    flavorText: 'Cega os inimigos sob qualquer poste de iluminação.',
-    slot: 'chest',
+    id: 'suit_junino_remendado',
+    name: 'Traje Junino Remendado',
+    flavorText: 'Casa três vezes por ano, sempre em junho e sempre com fiado no buquê.',
+    slot: 'suit',
+    rarity: 'comum',
+    minLevel: 1,
+    assetKey: 'suit_junino_remendado',
+    baseForca: 1,
+    baseResistencia: 2,
+    baseMalandragem: 0,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: null,
+  },
+  {
+    id: 'suit_gari_reluzente',
+    name: 'Macacão de Gari Reluzente',
+    flavorText: 'Limpa a rua, a calçada e, se precisar, a cara do vilão.',
+    slot: 'suit',
     rarity: 'raro',
-    minLevel: 2,
-    assetKey: 'chest_colete_flanelinha_vip',
+    minLevel: 1,
+    assetKey: 'suit_gari_reluzente',
     baseForca: 2,
     baseResistencia: 5,
     baseMalandragem: 2,
@@ -572,19 +586,49 @@ const DEFAULT_ITEMS: ItemTemplate[] = [
     specialEffectKey: 'shield_mitigation',
   },
   {
-    id: 'chest_armadura_pote_sorvete',
-    name: 'Peitoral de Potes de Sorvete',
-    flavorText: 'Você abre esperando chocolate e só encontra proteção máxima.',
-    slot: 'chest',
+    id: 'suit_sindico_plantao',
+    name: 'Traje Social do Síndico de Plantão',
+    flavorText: 'Autoridade máxima do térreo à cobertura. Multa até meteoro sem crachá.',
+    slot: 'suit',
+    rarity: 'raro',
+    minLevel: 1,
+    assetKey: 'suit_sindico_plantao',
+    baseForca: 1,
+    baseResistencia: 4,
+    baseMalandragem: 4,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: 'armor_pierce',
+  },
+  {
+    id: 'suit_frevo_turbinado',
+    name: 'Traje de Frevo Turbinado',
+    flavorText: 'Já derrubou três capangas e uma caixa de som sem perder o passo.',
+    slot: 'suit',
     rarity: 'epico',
-    minLevel: 4,
-    assetKey: 'chest_armadura_pote_sorvete',
+    minLevel: 1,
+    assetKey: 'suit_frevo_turbinado',
     baseForca: 4,
     baseResistencia: 8,
     baseMalandragem: 2,
     baseSorte: 3,
     weaponDamage: 0,
     specialEffectKey: 'heal_8pct',
+  },
+  {
+    id: 'suit_vaqueiro_cosmico',
+    name: 'Gibão do Vaqueiro Cósmico',
+    flavorText: 'Feito de couro, coragem e poeira de estrela. Não lavar na máquina.',
+    slot: 'suit',
+    rarity: 'epico',
+    minLevel: 1,
+    assetKey: 'suit_vaqueiro_cosmico',
+    baseForca: 6,
+    baseResistencia: 7,
+    baseMalandragem: 2,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: 'crit_burn',
   },
   // WEAPON (3)
   {
@@ -632,15 +676,15 @@ const DEFAULT_ITEMS: ItemTemplate[] = [
     weaponDamage: 14,
     specialEffectKey: 'bonus_damage_25pct',
   },
-  // LEGS (2)
+  // CINTOS (6)
   {
-    id: 'legs_bermuda_tactel_bolsos',
-    name: 'Bermuda Tactel com 9 Bolsos',
-    flavorText: 'Cabe celular, chaves e estratégia.',
-    slot: 'legs',
+    id: 'belt_pochete_feirante',
+    name: 'Pochete Neon do Feirante',
+    flavorText: 'Guarda troco, chiclete e segredos de Estado. O zíper emperra nos três.',
+    slot: 'belt',
     rarity: 'comum',
     minLevel: 1,
-    assetKey: 'legs_bermuda_tactel_bolsos',
+    assetKey: 'belt_pochete_feirante',
     baseForca: 0,
     baseResistencia: 2,
     baseMalandragem: 2,
@@ -649,19 +693,79 @@ const DEFAULT_ITEMS: ItemTemplate[] = [
     specialEffectKey: null,
   },
   {
-    id: 'legs_calca_cinto_fivela',
-    name: 'Cinto de Fivela Dourada',
-    flavorText: 'Aumenta a firmeza da postura em reuniões de condomínio.',
-    slot: 'legs',
+    id: 'belt_corda_varal',
+    name: 'Cinto de Corda de Varal',
+    flavorText: 'Segura a calça, a dignidade e uma meia que ninguém reconhece.',
+    slot: 'belt',
+    rarity: 'comum',
+    minLevel: 1,
+    assetKey: 'belt_corda_varal',
+    baseForca: 1,
+    baseResistencia: 1,
+    baseMalandragem: 1,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: null,
+  },
+  {
+    id: 'belt_fivela_rodeio',
+    name: 'Fivelão de Rodeio Orbital',
+    flavorText: 'Dá para ver do espaço. Dá também para fritar um ovo.',
+    slot: 'belt',
     rarity: 'raro',
-    minLevel: 3,
-    assetKey: 'legs_calca_cinto_fivela',
+    minLevel: 1,
+    assetKey: 'belt_fivela_rodeio',
     baseForca: 3,
     baseResistencia: 4,
     baseMalandragem: 2,
     baseSorte: 2,
     weaponDamage: 0,
     specialEffectKey: 'armor_pierce',
+  },
+  {
+    id: 'belt_ferramentas_tio',
+    name: 'Cinto de Ferramentas do Tio',
+    flavorText: 'Resolve qualquer problema com fita isolante e confiança injustificada.',
+    slot: 'belt',
+    rarity: 'raro',
+    minLevel: 1,
+    assetKey: 'belt_ferramentas_tio',
+    baseForca: 3,
+    baseResistencia: 3,
+    baseMalandragem: 3,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: 'shield_mitigation',
+  },
+  {
+    id: 'belt_campeao_bairro',
+    name: 'Cinturão de Campeão do Bairro',
+    flavorText: 'Conquistado na sinuca, defendido no dominó, nunca lavado.',
+    slot: 'belt',
+    rarity: 'epico',
+    minLevel: 1,
+    assetKey: 'belt_campeao_bairro',
+    baseForca: 6,
+    baseResistencia: 5,
+    baseMalandragem: 3,
+    baseSorte: 2,
+    weaponDamage: 0,
+    specialEffectKey: 'bonus_damage_25pct',
+  },
+  {
+    id: 'belt_mil_fitinhas',
+    name: 'Cinto das Mil Fitinhas',
+    flavorText: 'Cada nó é um pedido. O vilão também fez o dele: pediu arrego.',
+    slot: 'belt',
+    rarity: 'epico',
+    minLevel: 1,
+    assetKey: 'belt_mil_fitinhas',
+    baseForca: 2,
+    baseResistencia: 5,
+    baseMalandragem: 2,
+    baseSorte: 7,
+    weaponDamage: 0,
+    specialEffectKey: 'heal_8pct',
   },
   // BOOTS (2)
   {
@@ -720,6 +824,143 @@ export function createMemoryRepository(): GameRepository {
   const inventory = new Map<string, HeroInventoryItem>();
   const shopOffers = new Map<string, ShopOffer[]>();
   const duels: DuelRecord[] = [];
+  const dailyPatrols = new Map<string, DailyPatrolRecord>();
+  const heroMessages: HeroMessage[] = [];
+
+  const teams = new Map<string, Team>();
+  const teamMembers = new Map<string, {
+    teamId: string;
+    heroId: string;
+    role: TeamRole;
+    joinedAt: string;
+    donatedPilas: number;
+    donatedChurros: number;
+  }>();
+  const teamInvites = new Map<string, {
+    id: string;
+    teamId: string;
+    invitedHeroId: string;
+    invitedByHeroId: string;
+    status: TeamInvite['status'];
+    createdAt: string;
+  }>();
+  const teamMessages: TeamChatMessage[] = [];
+  const teamBattles = new Map<string, Omit<TeamBattle, 'attackerTeamName' | 'defenderTeamName' | 'participants'>>();
+  const teamBattleParticipants = new Map<string, Map<string, {
+    battleId: string;
+    teamId: string;
+    heroId: string;
+    checkedInAt: string;
+  }>>();
+
+  function cloneTeam(team: Team): Team {
+    return { ...team, emblemConfig: { ...team.emblemConfig } };
+  }
+
+  function hydrateMember(raw: {
+    teamId: string;
+    heroId: string;
+    role: TeamRole;
+    joinedAt: string;
+    donatedPilas: number;
+    donatedChurros: number;
+  }): TeamMember {
+    const hero = heroes.get(raw.heroId);
+    return {
+      teamId: raw.teamId,
+      heroId: raw.heroId,
+      heroName: hero?.name ?? 'Herói',
+      heroTitle: hero?.title ?? '',
+      heroLevel: hero?.level ?? 1,
+      heroHonor: hero?.honor ?? INITIAL_HERO_HONOR,
+      role: raw.role,
+      joinedAt: raw.joinedAt,
+      donatedPilas: raw.donatedPilas,
+      donatedChurros: raw.donatedChurros,
+    };
+  }
+
+  function hydrateInvite(raw: {
+    id: string;
+    teamId: string;
+    invitedHeroId: string;
+    invitedByHeroId: string;
+    status: TeamInvite['status'];
+    createdAt: string;
+  }): TeamInvite {
+    const team = teams.get(raw.teamId);
+    const invited = heroes.get(raw.invitedHeroId);
+    const invitedBy = heroes.get(raw.invitedByHeroId);
+    return {
+      id: raw.id,
+      teamId: raw.teamId,
+      teamName: team?.name ?? 'Time',
+      teamEmblem: team
+        ? { ...team.emblemConfig }
+        : { shape: 'shield', primaryColor: '#2563eb', secondaryColor: '#facc15', icon: 'shield' },
+      teamHonor: team?.honor ?? INITIAL_TEAM_HONOR,
+      invitedHeroId: raw.invitedHeroId,
+      invitedHeroName: invited?.name ?? 'Herói',
+      invitedByHeroId: raw.invitedByHeroId,
+      invitedByHeroName: invitedBy?.name ?? 'Oficial',
+      status: raw.status,
+      createdAt: raw.createdAt,
+    };
+  }
+
+  function hydrateBattle(
+    raw: Omit<TeamBattle, 'attackerTeamName' | 'defenderTeamName' | 'participants'>,
+  ): TeamBattle {
+    const atk = teams.get(raw.attackerTeamId);
+    const def = teams.get(raw.defenderTeamId);
+    const participantsMap = teamBattleParticipants.get(raw.id);
+    const participants: TeamBattleParticipant[] = participantsMap
+      ? [...participantsMap.values()]
+          .sort((a, b) => a.checkedInAt.localeCompare(b.checkedInAt))
+          .map((p) => {
+            const hero = heroes.get(p.heroId);
+            return {
+              battleId: p.battleId,
+              teamId: p.teamId,
+              heroId: p.heroId,
+              heroName: hero?.name ?? 'Herói',
+              heroLevel: hero?.level ?? 1,
+              checkedInAt: p.checkedInAt,
+            };
+          })
+      : [];
+    return {
+      ...raw,
+      attackerTeamName: atk?.name ?? 'Time Atacante',
+      defenderTeamName: def?.name ?? 'Time Defensor',
+      battleLog: raw.battleLog
+        ? { ...raw.battleLog, rounds: raw.battleLog.rounds.map((r) => ({ ...r })) }
+        : null,
+      participants,
+    };
+  }
+
+  function buildTeamRankingEntries(limit: number, offset: number): TeamRankingEntry[] {
+    const memberCounts = new Map<string, number>();
+    for (const m of teamMembers.values()) {
+      memberCounts.set(m.teamId, (memberCounts.get(m.teamId) ?? 0) + 1);
+    }
+
+    return [...teams.values()]
+      .sort((a, b) => b.honor - a.honor || a.createdAt.localeCompare(b.createdAt))
+      .slice(offset, offset + limit)
+      .map((t, idx) => ({
+        rank: offset + idx + 1,
+        id: t.id,
+        name: t.name,
+        motto: t.motto,
+        emblemConfig: { ...t.emblemConfig },
+        honor: t.honor,
+        memberCount: memberCounts.get(t.id) ?? 0,
+        maxMembers: calculateTeamBonuses(t).maxMembers,
+        isOpen: t.isOpen,
+      }));
+  }
 
   function hydrateShopOffer(offer: ShopOffer): ShopOffer {
     const template = itemTemplates.get(offer.templateId);
@@ -766,6 +1007,7 @@ export function createMemoryRepository(): GameRepository {
         userId: input.userId,
         name: input.name,
         title: input.title,
+        bio: '',
         level: INITIAL_HERO_LEVEL,
         xp: 0,
         pilas: 200,
@@ -782,6 +1024,9 @@ export function createMemoryRepository(): GameRepository {
         dailyTrainingResetAt: input.dailyResetDate,
         trainingEnergy: MAX_TRAINING_ENERGY,
         shopFreeRefreshUsedAt: null,
+        patrolStreak: 0,
+        patrolBestStreak: 0,
+        patrolLastCompletedDate: null,
         stats: { ...INITIAL_HERO_STATS },
         activePoseId: input.activePoseId,
         avatarConfig: { ...input.avatarConfig },
@@ -798,6 +1043,7 @@ export function createMemoryRepository(): GameRepository {
       const updated: Hero = {
         ...hero,
         title: patch.title ?? hero.title,
+        bio: patch.bio !== undefined ? patch.bio : hero.bio,
         level: patch.level ?? hero.level,
         xp: patch.xp ?? hero.xp,
         pilas: patch.pilas ?? hero.pilas,
@@ -817,6 +1063,12 @@ export function createMemoryRepository(): GameRepository {
           patch.shopFreeRefreshUsedAt !== undefined
             ? patch.shopFreeRefreshUsedAt
             : hero.shopFreeRefreshUsedAt,
+        patrolStreak: patch.patrolStreak ?? hero.patrolStreak,
+        patrolBestStreak: patch.patrolBestStreak ?? hero.patrolBestStreak,
+        patrolLastCompletedDate:
+          patch.patrolLastCompletedDate !== undefined
+            ? patch.patrolLastCompletedDate
+            : hero.patrolLastCompletedDate,
         stats: {
           forca: patch.stats?.forca ?? hero.stats.forca,
           resistencia: patch.stats?.resistencia ?? hero.stats.resistencia,
@@ -824,6 +1076,8 @@ export function createMemoryRepository(): GameRepository {
           sorte: patch.stats?.sorte ?? hero.stats.sorte,
         },
         activePoseId: patch.activePoseId ?? hero.activePoseId,
+        avatarConfig: patch.avatarConfig ? { ...patch.avatarConfig } : { ...hero.avatarConfig },
+        teamId: patch.teamId !== undefined ? patch.teamId : hero.teamId,
       };
 
       heroes.set(heroId, updated);
@@ -1047,6 +1301,11 @@ export function createMemoryRepository(): GameRepository {
         );
     },
 
+    async findDuelById(duelId) {
+      const found = duels.find((d) => d.id === duelId);
+      return found ? { ...found } : null;
+    },
+
     async findQualifyingRevengeDuel(attackerId, defenderId, nowIso) {
       const nowMs = new Date(nowIso).getTime();
       const found = duels.find(
@@ -1138,6 +1397,375 @@ export function createMemoryRepository(): GameRepository {
       found.isPurchased = true;
       return hydrateShopOffer(found);
     },
+
+    // Teams
+    async findTeamById(teamId) {
+      const t = teams.get(teamId);
+      return t ? cloneTeam(t) : null;
+    },
+
+    async findTeamByNameCaseInsensitive(name) {
+      const lower = name.toLowerCase();
+      for (const t of teams.values()) {
+        if (t.name.toLowerCase() === lower) return cloneTeam(t);
+      }
+      return null;
+    },
+
+    async listTeams(limit, offset) {
+      return buildTeamRankingEntries(limit, offset);
+    },
+
+    async listTeamRankings(limit, offset) {
+      return buildTeamRankingEntries(limit, offset);
+    },
+
+    async findTeamRank(teamId) {
+      const sorted = [...teams.values()].sort(
+        (a, b) => b.honor - a.honor || a.createdAt.localeCompare(b.createdAt),
+      );
+      const idx = sorted.findIndex((t) => t.id === teamId);
+      return idx === -1 ? null : idx + 1;
+    },
+
+    async createTeam(input) {
+      const team: Team = {
+        id: randomUUID(),
+        name: input.name,
+        motto: input.motto,
+        emblemConfig: { ...input.emblemConfig },
+        leaderId: input.leaderId,
+        honor: input.honor ?? INITIAL_TEAM_HONOR,
+        isOpen: input.isOpen ?? true,
+        treasuryPilas: 0,
+        treasuryChurros: 0,
+        upgradeCapacityLevel: 0,
+        upgradeMissionRewardsLevel: 0,
+        upgradeRegenLevel: 0,
+        upgradeSkillsLevel: 0,
+        createdAt: input.createdAt,
+      };
+      teams.set(team.id, team);
+      return cloneTeam(team);
+    },
+
+    async updateTeam(teamId, patch) {
+      const team = teams.get(teamId);
+      if (!team) throw new Error(`Team not found: ${teamId}`);
+      const updated: Team = {
+        ...team,
+        motto: patch.motto ?? team.motto,
+        emblemConfig: patch.emblemConfig ? { ...patch.emblemConfig } : { ...team.emblemConfig },
+        leaderId: patch.leaderId !== undefined ? patch.leaderId : team.leaderId,
+        honor: patch.honor ?? team.honor,
+        isOpen: patch.isOpen ?? team.isOpen,
+        treasuryPilas: patch.treasuryPilas ?? team.treasuryPilas,
+        treasuryChurros: patch.treasuryChurros ?? team.treasuryChurros,
+        upgradeCapacityLevel: patch.upgradeCapacityLevel ?? team.upgradeCapacityLevel,
+        upgradeMissionRewardsLevel:
+          patch.upgradeMissionRewardsLevel ?? team.upgradeMissionRewardsLevel,
+        upgradeRegenLevel: patch.upgradeRegenLevel ?? team.upgradeRegenLevel,
+        upgradeSkillsLevel: patch.upgradeSkillsLevel ?? team.upgradeSkillsLevel,
+      };
+      teams.set(teamId, updated);
+      return cloneTeam(updated);
+    },
+
+    async deleteTeam(teamId) {
+      teams.delete(teamId);
+      for (const [heroId, m] of teamMembers.entries()) {
+        if (m.teamId === teamId) teamMembers.delete(heroId);
+      }
+      for (const [inviteId, inv] of teamInvites.entries()) {
+        if (inv.teamId === teamId) teamInvites.delete(inviteId);
+      }
+      for (let i = teamMessages.length - 1; i >= 0; i -= 1) {
+        if (teamMessages[i]?.teamId === teamId) teamMessages.splice(i, 1);
+      }
+      for (const [battleId, b] of teamBattles.entries()) {
+        if (b.attackerTeamId === teamId || b.defenderTeamId === teamId) {
+          teamBattles.delete(battleId);
+          teamBattleParticipants.delete(battleId);
+        }
+      }
+    },
+
+    async listTeamMembers(teamId) {
+      const roleOrder: Record<TeamRole, number> = { lider: 0, comandante: 1, membro: 2 };
+      return [...teamMembers.values()]
+        .filter((m) => m.teamId === teamId)
+        .sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.joinedAt.localeCompare(b.joinedAt))
+        .map(hydrateMember);
+    },
+
+    async findTeamMemberByHeroId(heroId) {
+      const raw = teamMembers.get(heroId);
+      return raw ? hydrateMember(raw) : null;
+    },
+
+    async addTeamMember(input) {
+      const raw = {
+        teamId: input.teamId,
+        heroId: input.heroId,
+        role: input.role,
+        joinedAt: input.joinedAt,
+        donatedPilas: 0,
+        donatedChurros: 0,
+      };
+      teamMembers.set(input.heroId, raw);
+      return hydrateMember(raw);
+    },
+
+    async updateTeamMember(teamId, heroId, patch) {
+      const existing = teamMembers.get(heroId);
+      if (!existing || existing.teamId !== teamId) {
+        throw new Error(`Team member not found: ${heroId} in ${teamId}`);
+      }
+      const updated = {
+        ...existing,
+        role: patch.role ?? existing.role,
+        donatedPilas: patch.donatedPilas ?? existing.donatedPilas,
+        donatedChurros: patch.donatedChurros ?? existing.donatedChurros,
+      };
+      teamMembers.set(heroId, updated);
+      return hydrateMember(updated);
+    },
+
+    async removeTeamMember(teamId, heroId) {
+      const existing = teamMembers.get(heroId);
+      if (existing && existing.teamId === teamId) {
+        teamMembers.delete(heroId);
+      }
+    },
+
+    async listTeamInvitesForHero(heroId) {
+      return [...teamInvites.values()]
+        .filter((inv) => inv.invitedHeroId === heroId && inv.status === 'pending')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(hydrateInvite);
+    },
+
+    async listPendingTeamInvitesForTeam(teamId) {
+      return [...teamInvites.values()]
+        .filter((inv) => inv.teamId === teamId && inv.status === 'pending')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(hydrateInvite);
+    },
+
+    async findTeamInviteById(inviteId) {
+      const raw = teamInvites.get(inviteId);
+      return raw ? hydrateInvite(raw) : null;
+    },
+
+    async createTeamInvite(input) {
+      const raw = {
+        id: randomUUID(),
+        teamId: input.teamId,
+        invitedHeroId: input.invitedHeroId,
+        invitedByHeroId: input.invitedByHeroId,
+        status: 'pending' as const,
+        createdAt: input.createdAt,
+      };
+      teamInvites.set(raw.id, raw);
+      return hydrateInvite(raw);
+    },
+
+    async updateTeamInviteStatus(inviteId, status) {
+      const raw = teamInvites.get(inviteId);
+      if (!raw) throw new Error(`Team invite not found: ${inviteId}`);
+      raw.status = status;
+      return hydrateInvite(raw);
+    },
+
+    async listTeamMessages(teamId, limit) {
+      return teamMessages
+        .filter((m) => m.teamId === teamId)
+        .slice(-limit)
+        .map((m) => ({ ...m }));
+    },
+
+    async createTeamMessage(input) {
+      const msg: TeamChatMessage = {
+        id: randomUUID(),
+        teamId: input.teamId,
+        heroId: input.heroId,
+        heroName: input.heroName,
+        heroRole: input.heroRole,
+        content: input.content,
+        createdAt: input.createdAt,
+      };
+      teamMessages.push(msg);
+      return { ...msg };
+    },
+
+    async listTeamBattlesForTeam(teamId, limit) {
+      return [...teamBattles.values()]
+        .filter((b) => b.attackerTeamId === teamId || b.defenderTeamId === teamId)
+        .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt))
+        .slice(0, limit)
+        .map(hydrateBattle);
+    },
+
+    async listScheduledTeamBattlesDue(nowIso) {
+      const nowMs = new Date(nowIso).getTime();
+      return [...teamBattles.values()]
+        .filter((b) => b.status === 'scheduled' && new Date(b.startsAt).getTime() <= nowMs)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+        .map(hydrateBattle);
+    },
+
+    async findTeamBattleById(battleId) {
+      const raw = teamBattles.get(battleId);
+      return raw ? hydrateBattle(raw) : null;
+    },
+
+    async createTeamBattle(input) {
+      const raw: Omit<TeamBattle, 'attackerTeamName' | 'defenderTeamName' | 'participants'> = {
+        id: randomUUID(),
+        attackerTeamId: input.attackerTeamId,
+        defenderTeamId: input.defenderTeamId,
+        scheduledByHeroId: input.scheduledByHeroId,
+        scheduledAt: input.scheduledAt,
+        startsAt: input.startsAt,
+        status: 'scheduled',
+        winnerTeamId: null,
+        attackerHonorDelta: 0,
+        defenderHonorDelta: 0,
+        battleLog: null,
+        resolvedAt: null,
+      };
+      teamBattles.set(raw.id, raw);
+      teamBattleParticipants.set(raw.id, new Map());
+      return hydrateBattle(raw);
+    },
+
+    async updateTeamBattle(battleId, patch) {
+      const raw = teamBattles.get(battleId);
+      if (!raw) throw new Error(`Team battle not found: ${battleId}`);
+      const updated = {
+        ...raw,
+        status: patch.status ?? raw.status,
+        winnerTeamId: patch.winnerTeamId !== undefined ? patch.winnerTeamId : raw.winnerTeamId,
+        attackerHonorDelta: patch.attackerHonorDelta ?? raw.attackerHonorDelta,
+        defenderHonorDelta: patch.defenderHonorDelta ?? raw.defenderHonorDelta,
+        battleLog: patch.battleLog !== undefined ? patch.battleLog : raw.battleLog,
+        resolvedAt: patch.resolvedAt !== undefined ? patch.resolvedAt : raw.resolvedAt,
+      };
+      teamBattles.set(battleId, updated);
+      return hydrateBattle(updated);
+    },
+
+    async addTeamBattleParticipant(input) {
+      let map = teamBattleParticipants.get(input.battleId);
+      if (!map) {
+        map = new Map();
+        teamBattleParticipants.set(input.battleId, map);
+      }
+      map.set(input.heroId, {
+        battleId: input.battleId,
+        teamId: input.teamId,
+        heroId: input.heroId,
+        checkedInAt: input.checkedInAt,
+      });
+      const hero = heroes.get(input.heroId);
+      return {
+        battleId: input.battleId,
+        teamId: input.teamId,
+        heroId: input.heroId,
+        heroName: hero?.name ?? 'Herói',
+        heroLevel: hero?.level ?? 1,
+        checkedInAt: input.checkedInAt,
+      };
+    },
+
+    async removeTeamBattleParticipant(battleId, heroId) {
+      teamBattleParticipants.get(battleId)?.delete(heroId);
+    },
+
+    async getDailyPatrolProgress(heroId, patrolDateBrt) {
+      const key = `${heroId}:${patrolDateBrt}`;
+      const existing = dailyPatrols.get(key);
+      if (existing) return { ...existing };
+      return {
+        heroId,
+        patrolDate: patrolDateBrt,
+        missionsCompleted: 0,
+        trainingsCompleted: 0,
+        duelsCompleted: 0,
+        missionsClaimed: false,
+        trainingClaimed: false,
+        duelsClaimed: false,
+        bonusClaimed: false,
+      };
+    },
+
+    async upsertDailyPatrolProgress(record) {
+      const key = `${record.heroId}:${record.patrolDate}`;
+      const stored: DailyPatrolRecord = { ...record };
+      dailyPatrols.set(key, stored);
+      return { ...stored };
+    },
+
+    async listHeroMessages(heroId, limit) {
+      return heroMessages
+        .filter((m) => m.heroId === heroId)
+        .slice(0, limit)
+        .map((m) => ({ ...m, metadata: { ...m.metadata } }));
+    },
+
+    async countUnreadHeroMessages(heroId) {
+      let count = 0;
+      for (const m of heroMessages) {
+        if (m.heroId === heroId && !m.isRead) count += 1;
+      }
+      return count;
+    },
+
+    async createHeroMessage(input) {
+      const msg: HeroMessage = {
+        id: randomUUID(),
+        heroId: input.heroId,
+        kind: input.kind,
+        title: input.title,
+        body: input.body,
+        isRead: false,
+        metadata: input.metadata ? { ...input.metadata } : {},
+        createdAt: input.createdAt,
+      };
+      heroMessages.unshift(msg);
+      return { ...msg, metadata: { ...msg.metadata } };
+    },
+
+    async markHeroMessageRead(heroId, messageId) {
+      const found = heroMessages.find((m) => m.heroId === heroId && m.id === messageId);
+      if (!found) return null;
+      found.isRead = true;
+      return { ...found, metadata: { ...found.metadata } };
+    },
+
+    async markAllHeroMessagesRead(heroId) {
+      for (const m of heroMessages) {
+        if (m.heroId === heroId) m.isRead = true;
+      }
+    },
+
+    async deleteHeroMessage(heroId, messageId) {
+      const idx = heroMessages.findIndex((m) => m.heroId === heroId && m.id === messageId);
+      if (idx >= 0) heroMessages.splice(idx, 1);
+    },
+
+    async markRevengeUsedOnMessages(heroId, attackerId) {
+      for (const m of heroMessages) {
+        if (
+          m.heroId === heroId &&
+          m.kind === 'duel_defense' &&
+          m.metadata.attackerId === attackerId &&
+          !m.metadata.revengeUsed
+        ) {
+          m.metadata = { ...m.metadata, revengeUsed: true };
+        }
+      }
+    },
   };
 }
 
@@ -1145,6 +1773,19 @@ export function createMemoryRepository(): GameRepository {
  * Popula 3 heróis rivais cômicos apenas no modo dev local (`npm run dev` sem Supabase),
  * garantindo que Duelos PvP e Rankings funcionem imediatamente.
  */
+/** Só no modo local: todo herói novo já nasce com dinheiro de sobra para testar a loja. */
+export const DEV_WALLET = { pilas: 9999, churros: 9999 } as const;
+
+export function withDevWallet(repo: GameRepository): GameRepository {
+  return {
+    ...repo,
+    async createHero(input) {
+      const hero = await repo.createHero(input);
+      return repo.updateHero(hero.id, DEV_WALLET);
+    },
+  };
+}
+
 export async function seedDevRivals(repo: GameRepository): Promise<void> {
   const nowIso = new Date().toISOString();
   const dailyDate = nowIso.slice(0, 10);
@@ -1159,6 +1800,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
       activePoseId: 'maos_na_cintura',
       stats: { forca: 9, resistencia: 9, malandragem: 11, sorte: 10 },
       avatarConfig: {
+        gender: 'masculino' as const,
         skinTone: '#e0ac69',
         hairStyle: 'espetado',
         hairColor: '#7c2d12',
@@ -1177,6 +1819,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
       activePoseId: 'bracos_cruzados',
       stats: { forca: 12, resistencia: 11, malandragem: 13, sorte: 11 },
       avatarConfig: {
+        gender: 'masculino' as const,
         skinTone: '#c68642',
         hairStyle: 'curto_classico',
         hairColor: '#111827',
@@ -1184,7 +1827,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
         suitPrimaryColor: '#7c3aed',
         suitSecondaryColor: '#38bdf8',
       },
-      items: ['chest_regata_canelada_justica', 'boots_sandalia_meia_tatica', 'cape_toalha_mesa_xadrez'],
+      items: ['suit_uniforme_pelada', 'boots_sandalia_meia_tatica', 'cape_toalha_mesa_xadrez'],
     },
     {
       userId: 'dev-rival-fofoca',
@@ -1195,6 +1838,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
       activePoseId: 'bracos_cruzados',
       stats: { forca: 14, resistencia: 15, malandragem: 14, sorte: 15 },
       avatarConfig: {
+        gender: 'feminino' as const,
         skinTone: '#8d5524',
         hairStyle: 'black_power',
         hairColor: '#1f2937',
@@ -1202,7 +1846,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
         suitPrimaryColor: '#16a34a',
         suitSecondaryColor: '#facc15',
       },
-      items: ['legs_bermuda_tactel_bolsos', 'cape_toalha_mesa_xadrez', 'weapon_chinelo_arremesso'],
+      items: ['belt_pochete_feirante', 'suit_junino_remendado', 'cape_toalha_mesa_xadrez', 'weapon_chinelo_arremesso'],
     },
   ];
 
@@ -1238,5 +1882,97 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
         acquiredAt: nowIso,
       });
     }
+  }
+
+  // Semeia 2 times rivais para que o Ranking de Times, Entrar em Time e Combates funcionem imediatamente no modo dev
+  const existingSindicato = await repo.findTeamByNameCaseInsensitive('Sindicato da Taxa Extra');
+  const taxaHero = await repo.findHeroByUserId('dev-rival-taxa');
+  if (!existingSindicato && taxaHero && !taxaHero.teamId) {
+    const joinedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const sindicato = await repo.createTeam({
+      name: 'Sindicato da Taxa Extra',
+      motto: 'Se é grátis, a gente cria uma taxinha de conveniência.',
+      emblemConfig: {
+        shape: 'shield',
+        primaryColor: '#dc2626',
+        secondaryColor: '#facc15',
+        icon: 'zap',
+      },
+      leaderId: taxaHero.id,
+      honor: 980,
+      isOpen: true,
+      createdAt: joinedAt,
+    });
+    await repo.updateTeam(sindicato.id, {
+      treasuryPilas: 1500,
+      treasuryChurros: 4,
+      upgradeCapacityLevel: 1,
+    });
+    await repo.addTeamMember({
+      teamId: sindicato.id,
+      heroId: taxaHero.id,
+      role: 'lider',
+      joinedAt,
+    });
+    await repo.updateHero(taxaHero.id, { teamId: sindicato.id });
+    await repo.createTeamMessage({
+      teamId: sindicato.id,
+      heroId: taxaHero.id,
+      heroName: taxaHero.name,
+      heroRole: 'lider',
+      content: 'Bem-vindos! Lembrem de doar Pilas no banco para expandir a taxa.',
+      createdAt: joinedAt,
+    });
+  }
+
+  const existingLiga = await repo.findTeamByNameCaseInsensitive('Liga do Wi-Fi Caído');
+  const fofocaHero = await repo.findHeroByUserId('dev-rival-fofoca');
+  const wifiHero = await repo.findHeroByUserId('dev-rival-wifi');
+  if (!existingLiga && fofocaHero && wifiHero && !fofocaHero.teamId) {
+    const joinedAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+    const liga = await repo.createTeam({
+      name: 'Liga do Wi-Fi Caído',
+      motto: 'A gente reinicia o roteador até o mal desistir.',
+      emblemConfig: {
+        shape: 'circle',
+        primaryColor: '#7c3aed',
+        secondaryColor: '#38bdf8',
+        icon: 'trophy',
+      },
+      leaderId: fofocaHero.id,
+      honor: 1060,
+      isOpen: true,
+      createdAt: joinedAt,
+    });
+    await repo.updateTeam(liga.id, {
+      treasuryPilas: 2200,
+      treasuryChurros: 6,
+      upgradeMissionRewardsLevel: 1,
+      upgradeRegenLevel: 1,
+    });
+    await repo.addTeamMember({
+      teamId: liga.id,
+      heroId: fofocaHero.id,
+      role: 'lider',
+      joinedAt,
+    });
+    await repo.updateHero(fofocaHero.id, { teamId: liga.id });
+    if (!wifiHero.teamId) {
+      await repo.addTeamMember({
+        teamId: liga.id,
+        heroId: wifiHero.id,
+        role: 'comandante',
+        joinedAt,
+      });
+      await repo.updateHero(wifiHero.id, { teamId: liga.id });
+    }
+    await repo.createTeamMessage({
+      teamId: liga.id,
+      heroId: fofocaHero.id,
+      heroName: fofocaHero.name,
+      heroRole: 'lider',
+      content: 'Alguém viu a senha do roteador da vizinha? Precisamos agendar combate!',
+      createdAt: joinedAt,
+    });
   }
 }

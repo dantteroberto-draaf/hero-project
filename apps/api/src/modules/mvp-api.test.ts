@@ -46,19 +46,32 @@ describe('MVP authoritative API (all 17 routes)', () => {
       });
       expect(missing.statusCode).toBe(404);
 
-      // Criar Alice → 201
+      // Criar Alice (heroína, começa de pijama e descalça — 0 itens equipados) → 201
       const createAlice = await app.inject({
         method: 'POST',
         url: '/me/hero',
         headers: { authorization: 'Bearer token-alice' },
-        payload: { name: 'Capitã Boleto', title: 'Terror do Carnê' },
+        payload: {
+          name: 'Capitã Boleto',
+          title: 'Terror do Carnê',
+          avatarConfig: {
+            gender: 'feminino',
+            skinTone: '#f1c27d',
+            hairStyle: 'longo_ondulado',
+            hairColor: '#1f2937',
+            faceStyle: 'confiante',
+            suitPrimaryColor: '#f8fafc',
+            suitSecondaryColor: '#38bdf8',
+          },
+        },
       });
       expect(createAlice.statusCode).toBe(201);
       const aliceBody = createAlice.json();
       expect(aliceBody.hero.name).toBe('Capitã Boleto');
+      expect(aliceBody.hero.avatarConfig.gender).toBe('feminino');
       expect(aliceBody.unlockedPoseIds).toEqual(['maos_na_cintura', 'bracos_cruzados']);
-      expect(aliceBody.equippedItems).toHaveLength(2);
-      expect(aliceBody.effectiveStats.weaponDamage).toBe(5);
+      expect(aliceBody.equippedItems).toHaveLength(0);
+      expect(aliceBody.effectiveStats.weaponDamage).toBe(0);
 
       // Nome duplicado (case-insensitive) → 409
       const dupName = await app.inject({
@@ -365,23 +378,33 @@ describe('MVP authoritative API (all 17 routes)', () => {
       expect(buyAgain.statusCode).toBe(400);
       expect(buyAgain.json().error).toBe('OFFER_ALREADY_PURCHASED');
 
-      // Tentar vender item equipado → 400
-      const aliceInv = await app.inject({
-        method: 'GET',
-        url: '/inventory',
+      // Equipar o item comprado e tentar vender equipado → 400 CANNOT_SELL_EQUIPPED_ITEM
+      const equipBought = await app.inject({
+        method: 'POST',
+        url: '/inventory/equip',
         headers: { authorization: 'Bearer token-alice' },
+        payload: { inventoryItemId: boughtItem.id },
       });
-      const equippedStarter = aliceInv.json().items.find((i: { isEquipped: boolean }) => i.isEquipped);
+      expect(equipBought.statusCode).toBe(200);
+
       const sellEquipped = await app.inject({
         method: 'POST',
         url: '/shop/sell',
         headers: { authorization: 'Bearer token-alice' },
-        payload: { inventoryItemId: equippedStarter.id },
+        payload: { inventoryItemId: boughtItem.id },
       });
       expect(sellEquipped.statusCode).toBe(400);
       expect(sellEquipped.json().error).toBe('CANNOT_SELL_EQUIPPED_ITEM');
 
-      // Vender item não equipado de volta para a Dona Márcia
+      // Desequipa o item comprado e vende de volta para a Dona Márcia
+      const unequipBought = await app.inject({
+        method: 'POST',
+        url: '/inventory/unequip',
+        headers: { authorization: 'Bearer token-alice' },
+        payload: { inventoryItemId: boughtItem.id },
+      });
+      expect(unequipBought.statusCode).toBe(200);
+
       const pilasBeforeSell = buyRes.json().hero.pilas as number;
       const sellRes = await app.inject({
         method: 'POST',

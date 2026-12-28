@@ -7,6 +7,7 @@ import {
   calculatePveDropBonus,
   calculateSellPricePilas,
   estimateItemBasePilasValue,
+  extractVisualAssetKeys,
   getRegionById,
   getRegionUnlockLevel,
   rollScaledItemBonusStats,
@@ -18,6 +19,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
 import { HttpError } from '../http-error.js';
+import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 
 const startMissionSchema = z.object({
@@ -37,6 +39,8 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       repo.findRunningMission(state.hero.id),
     ]);
 
+    const rewardsMult = 1 + state.teamBonuses.missionRewardsBonusPercent / 100;
+
     return {
       regions: REGIONS.map((region) => ({
         ...region,
@@ -44,8 +48,11 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       })),
       missions: templates.map((template) => ({
         ...template,
+        baseXp: Math.floor(template.baseXp * rewardsMult),
+        basePilas: Math.floor(template.basePilas * rewardsMult),
         unlocked: state.hero.level >= getRegionUnlockLevel(template.regionId),
       })),
+      teamMissionBonusPercent: state.teamBonuses.missionRewardsBonusPercent,
       activeMission: activeMission
         ? {
             ...activeMission,
@@ -112,14 +119,15 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       energyUpdatedAt: state.energyState.updatedAt.toISOString(),
     });
 
+    const rewardsMult = 1 + state.teamBonuses.missionRewardsBonusPercent / 100;
     const activeMission = await repo.createActiveMission({
       heroId: state.hero.id,
       templateId: template.id,
       startedAt,
       endsAt,
       rewardPreview: {
-        xp: template.baseXp,
-        pilas: template.basePilas,
+        xp: Math.floor(template.baseXp * rewardsMult),
+        pilas: Math.floor(template.basePilas * rewardsMult),
       },
     });
 
@@ -165,6 +173,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       baseStats: state.hero.stats,
       equippedItems: inventory,
       skillsBoosterPercent: state.skillsBoosterPercent,
+      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
     });
 
     let won = true;
@@ -172,6 +181,16 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
 
     if (template.type === 'combat' && template.enemyConfig) {
       const enemy = template.enemyConfig;
+      const hash = [...template.id].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const enemyHairs = ['espetado', 'moicano', 'topete_elvis', 'anime_sasuke', 'curto_classico', 'black_power'];
+      const enemySkins = ['#f1c27d', '#e0ac69', '#c68642', '#f9d5b2'];
+      const enemyGear = [
+        'suit_sindico_plantao',
+        'suit_gari_reluzente',
+        'suit_vaqueiro_cosmico',
+        'suit_junino_remendado',
+      ];
+      const enemySuits = ['#7f1d1d', '#312e81', '#064e3b', '#581c87', '#1e293b'];
       combatLog = simulateCombat(
         {
           id: state.hero.id,
@@ -181,6 +200,11 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
           stats: effective.stats,
           weaponDamage: effective.weaponDamage,
           specialEffects: effective.specialEffects,
+          visual: {
+            poseId: state.hero.activePoseId,
+            avatarConfig: state.hero.avatarConfig,
+            equippedAssetKeys: extractVisualAssetKeys(inventory),
+          },
         },
         {
           id: `enemy:${template.id}`,
@@ -194,14 +218,37 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
             sorte: enemy.sorte,
           },
           weaponDamage: enemy.weaponDamage,
+          visual: {
+            poseId: hash % 2 === 0 ? 'punho_erguido' : 'disparo_teia',
+            avatarConfig: {
+              gender: hash % 5 === 0 ? 'feminino' : 'masculino',
+              skinTone: enemySkins[hash % enemySkins.length]!,
+              hairStyle: enemyHairs[hash % enemyHairs.length]!,
+              hairColor: hash % 3 === 0 ? '#dc2626' : '#1f2937',
+              faceStyle: 'serio',
+              eyeStyle: 'determinado',
+              eyebrowStyle: 'brava',
+              mouthStyle: 'determinado',
+              suitPrimaryColor: enemySuits[hash % enemySuits.length]!,
+              suitSecondaryColor: '#facc15',
+            },
+            equippedAssetKeys: {
+              suit: enemyGear[hash % enemyGear.length]!,
+              belt: hash % 3 === 0 ? 'belt_campeao_bairro' : 'belt_fivela_rodeio',
+              weapon: hash % 2 === 0 ? 'weapon_chinelo_arremesso' : 'weapon_vassoura_piacava_turbo',
+            },
+          },
         },
         { seed: activeMission.id },
       );
       won = combatLog.winnerId === state.hero.id;
     }
 
-    const xpGained = won ? template.baseXp : Math.floor(template.baseXp * 0.25);
-    const pilasGained = won ? template.basePilas : 0;
+    const rewardsMult = 1 + state.teamBonuses.missionRewardsBonusPercent / 100;
+    const xpGained = won
+      ? Math.floor(template.baseXp * rewardsMult)
+      : Math.floor(template.baseXp * 0.25 * rewardsMult);
+    const pilasGained = won ? Math.floor(template.basePilas * rewardsMult) : 0;
 
     let droppedItem: HeroInventoryItem | null = null;
     if (won) {
@@ -249,6 +296,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
     });
 
     await repo.updateActiveMission(activeMission.id, { status: 'claimed' });
+    await recordPatrolActivity(repo, state.hero.id, 'missions', now);
 
     return {
       won,

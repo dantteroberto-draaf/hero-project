@@ -31,6 +31,7 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
       baseStats: state.hero.stats,
       equippedItems: items,
       skillsBoosterPercent: state.skillsBoosterPercent,
+      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
     });
 
     return {
@@ -63,6 +64,7 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
       baseStats: state.hero.stats,
       equippedItems: items,
       skillsBoosterPercent: state.skillsBoosterPercent,
+      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
     });
 
     return {
@@ -89,6 +91,7 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
       baseStats: state.hero.stats,
       equippedItems: items,
       skillsBoosterPercent: state.skillsBoosterPercent,
+      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
     });
 
     return {

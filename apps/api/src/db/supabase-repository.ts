@@ -2,9 +2,11 @@ import {
   INITIAL_HERO_HONOR,
   INITIAL_HERO_LEVEL,
   INITIAL_HERO_STATS,
+  INITIAL_TEAM_HONOR,
   MAX_COURAGE,
   MAX_ENERGY,
   MAX_TRAINING_ENERGY,
+  calculateTeamBonuses,
   type ActiveMission,
   type ActiveTraining,
   type AvatarConfig,
@@ -12,14 +14,27 @@ import {
   type BoosterTier,
   type BoosterType,
   type CombatLog,
+  type DailyPatrolRecord,
   type DuelRecord,
   type Hero,
   type HeroBooster,
   type HeroInventoryItem,
+  type HeroMessage,
+  type HeroMessageKind,
   type ItemTemplate,
   type MissionTemplate,
   type Pose,
   type ShopOffer,
+  type Team,
+  type TeamBattle,
+  type TeamBattleLog,
+  type TeamBattleParticipant,
+  type TeamChatMessage,
+  type TeamEmblemConfig,
+  type TeamInvite,
+  type TeamMember,
+  type TeamRankingEntry,
+  type TeamRole,
 } from '@hero/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -41,6 +56,7 @@ interface HeroRow {
   user_id: string;
   name: string;
   title: string;
+  bio: string | null;
   level: number;
   xp: number | string;
   pilas: number | string;
@@ -57,6 +73,9 @@ interface HeroRow {
   daily_training_reset_at: string;
   training_energy: number;
   shop_free_refresh_used_at: string | null;
+  patrol_streak: number | null;
+  patrol_best_streak: number | null;
+  patrol_last_completed_date: string | null;
   stat_forca: number;
   stat_resistencia: number;
   stat_malandragem: number;
@@ -163,6 +182,7 @@ interface PublicHeroRow {
   id: string;
   name: string;
   title: string;
+  bio: string | null;
   level: number;
   honor: number;
   active_pose_id: string;
@@ -177,6 +197,7 @@ interface RankingRow {
   id: string;
   name: string;
   title: string;
+  bio: string | null;
   level: number;
   honor: number;
   active_pose_id: string;
@@ -189,6 +210,7 @@ function mapHero(row: HeroRow): Hero {
     userId: row.user_id,
     name: row.name,
     title: row.title,
+    bio: row.bio ?? '',
     level: row.level,
     xp: Number(row.xp),
     pilas: Number(row.pilas),
@@ -205,6 +227,9 @@ function mapHero(row: HeroRow): Hero {
     dailyTrainingResetAt: row.daily_training_reset_at,
     trainingEnergy: row.training_energy ?? MAX_TRAINING_ENERGY,
     shopFreeRefreshUsedAt: row.shop_free_refresh_used_at ?? null,
+    patrolStreak: row.patrol_streak ?? 0,
+    patrolBestStreak: row.patrol_best_streak ?? 0,
+    patrolLastCompletedDate: row.patrol_last_completed_date ?? null,
     stats: {
       forca: row.stat_forca,
       resistencia: row.stat_resistencia,
@@ -329,6 +354,8 @@ function mapDuel(row: DuelRow): DuelRecord {
 function mapHeroPatch(patch: HeroPatch): Record<string, unknown> {
   const mapped: Record<string, unknown> = {};
   if (patch.title !== undefined) mapped.title = patch.title;
+  if (patch.bio !== undefined) mapped.bio = patch.bio;
+  if (patch.avatarConfig !== undefined) mapped.avatar_config = patch.avatarConfig;
   if (patch.level !== undefined) mapped.level = patch.level;
   if (patch.xp !== undefined) mapped.xp = patch.xp;
   if (patch.pilas !== undefined) mapped.pilas = patch.pilas;
@@ -355,12 +382,63 @@ function mapHeroPatch(patch: HeroPatch): Record<string, unknown> {
   if (patch.shopFreeRefreshUsedAt !== undefined) {
     mapped.shop_free_refresh_used_at = patch.shopFreeRefreshUsedAt;
   }
+  if (patch.patrolStreak !== undefined) {
+    mapped.patrol_streak = patch.patrolStreak;
+  }
+  if (patch.patrolBestStreak !== undefined) {
+    mapped.patrol_best_streak = patch.patrolBestStreak;
+  }
+  if (patch.patrolLastCompletedDate !== undefined) {
+    mapped.patrol_last_completed_date = patch.patrolLastCompletedDate;
+  }
   if (patch.stats?.forca !== undefined) mapped.stat_forca = patch.stats.forca;
   if (patch.stats?.resistencia !== undefined) mapped.stat_resistencia = patch.stats.resistencia;
   if (patch.stats?.malandragem !== undefined) mapped.stat_malandragem = patch.stats.malandragem;
   if (patch.stats?.sorte !== undefined) mapped.stat_sorte = patch.stats.sorte;
   if (patch.activePoseId !== undefined) mapped.active_pose_id = patch.activePoseId;
+  if (patch.teamId !== undefined) mapped.team_id = patch.teamId;
   return mapped;
+}
+
+interface TeamRow {
+  id: string;
+  name: string;
+  motto: string;
+  emblem_config: TeamEmblemConfig;
+  leader_id: string | null;
+  honor: number;
+  is_open: boolean;
+  treasury_pilas: number | string;
+  treasury_churros: number;
+  upgrade_capacity_level: number;
+  upgrade_xp_level: number;
+  upgrade_regen_level: number;
+  upgrade_skills_level: number;
+  created_at: string;
+}
+
+function mapTeam(row: TeamRow): Team {
+  return {
+    id: row.id,
+    name: row.name,
+    motto: row.motto,
+    emblemConfig: row.emblem_config ?? {
+      shape: 'shield',
+      primaryColor: '#2563eb',
+      secondaryColor: '#facc15',
+      icon: 'shield',
+    },
+    leaderId: row.leader_id,
+    honor: row.honor,
+    isOpen: row.is_open,
+    treasuryPilas: Number(row.treasury_pilas),
+    treasuryChurros: row.treasury_churros,
+    upgradeCapacityLevel: row.upgrade_capacity_level,
+    upgradeMissionRewardsLevel: row.upgrade_xp_level,
+    upgradeRegenLevel: row.upgrade_regen_level,
+    upgradeSkillsLevel: row.upgrade_skills_level,
+    createdAt: row.created_at,
+  };
 }
 
 function throwIfError(error: { message: string } | null): void {
@@ -789,6 +867,16 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
         );
     },
 
+    async findDuelById(duelId) {
+      const { data, error } = await client
+        .from('duels')
+        .select('*')
+        .eq('id', duelId)
+        .maybeSingle();
+      throwIfError(error);
+      return data ? mapDuel(data as DuelRow) : null;
+    },
+
     async findQualifyingRevengeDuel(attackerId, defenderId, nowIso) {
       const { data, error } = await client
         .from('duels')
@@ -1029,6 +1117,934 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
         isPurchased: row.is_purchased,
         template: row.item_templates ? mapItemTemplate(row.item_templates) : undefined,
       };
+    },
+
+    // Teams
+    async findTeamById(teamId) {
+      const { data, error } = await client
+        .from('teams')
+        .select('*')
+        .eq('id', teamId)
+        .maybeSingle();
+      throwIfError(error);
+      return data ? mapTeam(data as TeamRow) : null;
+    },
+
+    async findTeamByNameCaseInsensitive(name) {
+      const { data, error } = await client
+        .from('teams')
+        .select('*')
+        .ilike('name', name)
+        .maybeSingle();
+      throwIfError(error);
+      return data ? mapTeam(data as TeamRow) : null;
+    },
+
+    async listTeams(limit, offset) {
+      return this.listTeamRankings(limit, offset);
+    },
+
+    async listTeamRankings(limit, offset) {
+      const { data, error } = await client
+        .from('teams')
+        .select('*, team_members(count)')
+        .order('honor', { ascending: false })
+        .order('created_at', { ascending: true })
+        .range(offset, offset + limit - 1);
+      throwIfError(error);
+
+      return ((data ?? []) as Array<TeamRow & { team_members?: Array<{ count: number }> }>).map(
+        (row, idx): TeamRankingEntry => {
+          const team = mapTeam(row);
+          const count = row.team_members?.[0]?.count ?? 0;
+          return {
+            rank: offset + idx + 1,
+            id: team.id,
+            name: team.name,
+            motto: team.motto,
+            emblemConfig: team.emblemConfig,
+            honor: team.honor,
+            memberCount: count,
+            maxMembers: calculateTeamBonuses(team).maxMembers,
+            isOpen: team.isOpen,
+          };
+        },
+      );
+    },
+
+    async findTeamRank(teamId) {
+      const team = await this.findTeamById(teamId);
+      if (!team) return null;
+      const { count, error } = await client
+        .from('teams')
+        .select('id', { count: 'exact', head: true })
+        .or(
+          `honor.gt.${team.honor},and(honor.eq.${team.honor},created_at.lt.${team.createdAt})`,
+        );
+      throwIfError(error);
+      return (count ?? 0) + 1;
+    },
+
+    async createTeam(input) {
+      const { data, error } = await client
+        .from('teams')
+        .insert({
+          name: input.name,
+          motto: input.motto,
+          emblem_config: input.emblemConfig,
+          leader_id: input.leaderId,
+          honor: input.honor ?? INITIAL_TEAM_HONOR,
+          is_open: input.isOpen ?? true,
+          treasury_pilas: 0,
+          treasury_churros: 0,
+          upgrade_capacity_level: 0,
+          upgrade_xp_level: 0,
+          upgrade_regen_level: 0,
+          upgrade_skills_level: 0,
+          created_at: input.createdAt,
+        })
+        .select('*')
+        .single();
+      throwIfError(error);
+      return mapTeam(data as TeamRow);
+    },
+
+    async updateTeam(teamId, patch) {
+      const mapped: Record<string, unknown> = {};
+      if (patch.motto !== undefined) mapped.motto = patch.motto;
+      if (patch.emblemConfig !== undefined) mapped.emblem_config = patch.emblemConfig;
+      if (patch.leaderId !== undefined) mapped.leader_id = patch.leaderId;
+      if (patch.honor !== undefined) mapped.honor = patch.honor;
+      if (patch.isOpen !== undefined) mapped.is_open = patch.isOpen;
+      if (patch.treasuryPilas !== undefined) mapped.treasury_pilas = patch.treasuryPilas;
+      if (patch.treasuryChurros !== undefined) mapped.treasury_churros = patch.treasuryChurros;
+      if (patch.upgradeCapacityLevel !== undefined) {
+        mapped.upgrade_capacity_level = patch.upgradeCapacityLevel;
+      }
+      if (patch.upgradeMissionRewardsLevel !== undefined) {
+        mapped.upgrade_xp_level = patch.upgradeMissionRewardsLevel;
+      }
+      if (patch.upgradeRegenLevel !== undefined) {
+        mapped.upgrade_regen_level = patch.upgradeRegenLevel;
+      }
+      if (patch.upgradeSkillsLevel !== undefined) {
+        mapped.upgrade_skills_level = patch.upgradeSkillsLevel;
+      }
+
+      if (Object.keys(mapped).length === 0) {
+        const existing = await this.findTeamById(teamId);
+        if (!existing) throw new Error(`Team not found: ${teamId}`);
+        return existing;
+      }
+
+      const { data, error } = await client
+        .from('teams')
+        .update(mapped)
+        .eq('id', teamId)
+        .select('*')
+        .single();
+      throwIfError(error);
+      return mapTeam(data as TeamRow);
+    },
+
+    async deleteTeam(teamId) {
+      const { error } = await client.from('teams').delete().eq('id', teamId);
+      throwIfError(error);
+    },
+
+    async listTeamMembers(teamId) {
+      const { data, error } = await client
+        .from('team_members')
+        .select('*, heroes(name, title, level, honor)')
+        .eq('team_id', teamId);
+      throwIfError(error);
+
+      const roleOrder: Record<TeamRole, number> = { lider: 0, comandante: 1, membro: 2 };
+      return ((data ?? []) as Array<{
+        team_id: string;
+        hero_id: string;
+        role: TeamRole;
+        joined_at: string;
+        donated_pilas: number | string;
+        donated_churros: number;
+        heroes?: { name: string; title: string; level: number; honor: number } | null;
+      }>)
+        .map(
+          (row): TeamMember => ({
+            teamId: row.team_id,
+            heroId: row.hero_id,
+            heroName: row.heroes?.name ?? 'Herói',
+            heroTitle: row.heroes?.title ?? '',
+            heroLevel: row.heroes?.level ?? 1,
+            heroHonor: row.heroes?.honor ?? INITIAL_HERO_HONOR,
+            role: row.role,
+            joinedAt: row.joined_at,
+            donatedPilas: Number(row.donated_pilas),
+            donatedChurros: row.donated_churros,
+          }),
+        )
+        .sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.joinedAt.localeCompare(b.joinedAt));
+    },
+
+    async findTeamMemberByHeroId(heroId) {
+      const { data, error } = await client
+        .from('team_members')
+        .select('*, heroes(name, title, level, honor)')
+        .eq('hero_id', heroId)
+        .maybeSingle();
+      throwIfError(error);
+      if (!data) return null;
+      const row = data as {
+        team_id: string;
+        hero_id: string;
+        role: TeamRole;
+        joined_at: string;
+        donated_pilas: number | string;
+        donated_churros: number;
+        heroes?: { name: string; title: string; level: number; honor: number } | null;
+      };
+      return {
+        teamId: row.team_id,
+        heroId: row.hero_id,
+        heroName: row.heroes?.name ?? 'Herói',
+        heroTitle: row.heroes?.title ?? '',
+        heroLevel: row.heroes?.level ?? 1,
+        heroHonor: row.heroes?.honor ?? INITIAL_HERO_HONOR,
+        role: row.role,
+        joinedAt: row.joined_at,
+        donatedPilas: Number(row.donated_pilas),
+        donatedChurros: row.donated_churros,
+      };
+    },
+
+    async addTeamMember(input) {
+      const { error } = await client.from('team_members').insert({
+        team_id: input.teamId,
+        hero_id: input.heroId,
+        role: input.role,
+        joined_at: input.joinedAt,
+        donated_pilas: 0,
+        donated_churros: 0,
+      });
+      throwIfError(error);
+      const member = await this.findTeamMemberByHeroId(input.heroId);
+      if (!member) throw new Error('Failed to reload created team member');
+      return member;
+    },
+
+    async updateTeamMember(teamId, heroId, patch) {
+      const mapped: Record<string, unknown> = {};
+      if (patch.role !== undefined) mapped.role = patch.role;
+      if (patch.donatedPilas !== undefined) mapped.donated_pilas = patch.donatedPilas;
+      if (patch.donatedChurros !== undefined) mapped.donated_churros = patch.donatedChurros;
+
+      const { error } = await client
+        .from('team_members')
+        .update(mapped)
+        .eq('team_id', teamId)
+        .eq('hero_id', heroId);
+      throwIfError(error);
+      const member = await this.findTeamMemberByHeroId(heroId);
+      if (!member) throw new Error('Failed to reload updated team member');
+      return member;
+    },
+
+    async removeTeamMember(teamId, heroId) {
+      const { error } = await client
+        .from('team_members')
+        .delete()
+        .eq('team_id', teamId)
+        .eq('hero_id', heroId);
+      throwIfError(error);
+    },
+
+    async listTeamInvitesForHero(heroId) {
+      const { data, error } = await client
+        .from('team_invites')
+        .select(
+          '*, teams(name, emblem_config, honor), invited:heroes!team_invites_invited_hero_id_fkey(name), inviter:heroes!team_invites_invited_by_hero_id_fkey(name)',
+        )
+        .eq('invited_hero_id', heroId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      throwIfError(error);
+      return ((data ?? []) as Array<{
+        id: string;
+        team_id: string;
+        invited_hero_id: string;
+        invited_by_hero_id: string;
+        status: TeamInvite['status'];
+        created_at: string;
+        teams?: { name: string; emblem_config: TeamEmblemConfig; honor: number } | null;
+        invited?: { name: string } | null;
+        inviter?: { name: string } | null;
+      }>).map(
+        (row): TeamInvite => ({
+          id: row.id,
+          teamId: row.team_id,
+          teamName: row.teams?.name ?? 'Time',
+          teamEmblem: row.teams?.emblem_config ?? {
+            shape: 'shield',
+            primaryColor: '#2563eb',
+            secondaryColor: '#facc15',
+            icon: 'shield',
+          },
+          teamHonor: row.teams?.honor ?? INITIAL_TEAM_HONOR,
+          invitedHeroId: row.invited_hero_id,
+          invitedHeroName: row.invited?.name ?? 'Herói',
+          invitedByHeroId: row.invited_by_hero_id,
+          invitedByHeroName: row.inviter?.name ?? 'Oficial',
+          status: row.status,
+          createdAt: row.created_at,
+        }),
+      );
+    },
+
+    async listPendingTeamInvitesForTeam(teamId) {
+      const { data, error } = await client
+        .from('team_invites')
+        .select(
+          '*, teams(name, emblem_config, honor), invited:heroes!team_invites_invited_hero_id_fkey(name), inviter:heroes!team_invites_invited_by_hero_id_fkey(name)',
+        )
+        .eq('team_id', teamId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      throwIfError(error);
+      return ((data ?? []) as Array<{
+        id: string;
+        team_id: string;
+        invited_hero_id: string;
+        invited_by_hero_id: string;
+        status: TeamInvite['status'];
+        created_at: string;
+        teams?: { name: string; emblem_config: TeamEmblemConfig; honor: number } | null;
+        invited?: { name: string } | null;
+        inviter?: { name: string } | null;
+      }>).map(
+        (row): TeamInvite => ({
+          id: row.id,
+          teamId: row.team_id,
+          teamName: row.teams?.name ?? 'Time',
+          teamEmblem: row.teams?.emblem_config ?? {
+            shape: 'shield',
+            primaryColor: '#2563eb',
+            secondaryColor: '#facc15',
+            icon: 'shield',
+          },
+          teamHonor: row.teams?.honor ?? INITIAL_TEAM_HONOR,
+          invitedHeroId: row.invited_hero_id,
+          invitedHeroName: row.invited?.name ?? 'Herói',
+          invitedByHeroId: row.invited_by_hero_id,
+          invitedByHeroName: row.inviter?.name ?? 'Oficial',
+          status: row.status,
+          createdAt: row.created_at,
+        }),
+      );
+    },
+
+    async findTeamInviteById(inviteId) {
+      const { data, error } = await client
+        .from('team_invites')
+        .select(
+          '*, teams(name, emblem_config, honor), invited:heroes!team_invites_invited_hero_id_fkey(name), inviter:heroes!team_invites_invited_by_hero_id_fkey(name)',
+        )
+        .eq('id', inviteId)
+        .maybeSingle();
+      throwIfError(error);
+      if (!data) return null;
+      const row = data as {
+        id: string;
+        team_id: string;
+        invited_hero_id: string;
+        invited_by_hero_id: string;
+        status: TeamInvite['status'];
+        created_at: string;
+        teams?: { name: string; emblem_config: TeamEmblemConfig; honor: number } | null;
+        invited?: { name: string } | null;
+        inviter?: { name: string } | null;
+      };
+      return {
+        id: row.id,
+        teamId: row.team_id,
+        teamName: row.teams?.name ?? 'Time',
+        teamEmblem: row.teams?.emblem_config ?? {
+          shape: 'shield',
+          primaryColor: '#2563eb',
+          secondaryColor: '#facc15',
+          icon: 'shield',
+        },
+        teamHonor: row.teams?.honor ?? INITIAL_TEAM_HONOR,
+        invitedHeroId: row.invited_hero_id,
+        invitedHeroName: row.invited?.name ?? 'Herói',
+        invitedByHeroId: row.invited_by_hero_id,
+        invitedByHeroName: row.inviter?.name ?? 'Oficial',
+        status: row.status,
+        createdAt: row.created_at,
+      };
+    },
+
+    async createTeamInvite(input) {
+      const { data, error } = await client
+        .from('team_invites')
+        .insert({
+          team_id: input.teamId,
+          invited_hero_id: input.invitedHeroId,
+          invited_by_hero_id: input.invitedByHeroId,
+          status: 'pending',
+          created_at: input.createdAt,
+        })
+        .select('id')
+        .single();
+      throwIfError(error);
+      const created = await this.findTeamInviteById((data as { id: string }).id);
+      if (!created) throw new Error('Failed to load created team invite');
+      return created;
+    },
+
+    async updateTeamInviteStatus(inviteId, status) {
+      const { error } = await client
+        .from('team_invites')
+        .update({ status })
+        .eq('id', inviteId);
+      throwIfError(error);
+      const updated = await this.findTeamInviteById(inviteId);
+      if (!updated) throw new Error('Failed to load updated team invite');
+      return updated;
+    },
+
+    async listTeamMessages(teamId, limit) {
+      const { data, error } = await client
+        .from('team_messages')
+        .select('*')
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      throwIfError(error);
+      return ((data ?? []) as Array<{
+        id: string;
+        team_id: string;
+        hero_id: string;
+        hero_name: string;
+        hero_role: TeamRole;
+        content: string;
+        created_at: string;
+      }>)
+        .reverse()
+        .map(
+          (row): TeamChatMessage => ({
+            id: row.id,
+            teamId: row.team_id,
+            heroId: row.hero_id,
+            heroName: row.hero_name,
+            heroRole: row.hero_role,
+            content: row.content,
+            createdAt: row.created_at,
+          }),
+        );
+    },
+
+    async createTeamMessage(input) {
+      const { data, error } = await client
+        .from('team_messages')
+        .insert({
+          team_id: input.teamId,
+          hero_id: input.heroId,
+          hero_name: input.heroName,
+          hero_role: input.heroRole,
+          content: input.content,
+          created_at: input.createdAt,
+        })
+        .select('*')
+        .single();
+      throwIfError(error);
+      const row = data as {
+        id: string;
+        team_id: string;
+        hero_id: string;
+        hero_name: string;
+        hero_role: TeamRole;
+        content: string;
+        created_at: string;
+      };
+      return {
+        id: row.id,
+        teamId: row.team_id,
+        heroId: row.hero_id,
+        heroName: row.hero_name,
+        heroRole: row.hero_role,
+        content: row.content,
+        createdAt: row.created_at,
+      };
+    },
+
+    async listTeamBattlesForTeam(teamId, limit) {
+      const { data, error } = await client
+        .from('team_battles')
+        .select(
+          '*, attacker:teams!team_battles_attacker_team_id_fkey(name), defender:teams!team_battles_defender_team_id_fkey(name), team_battle_participants(*, heroes(name, level))',
+        )
+        .or(`attacker_team_id.eq.${teamId},defender_team_id.eq.${teamId}`)
+        .order('scheduled_at', { ascending: false })
+        .limit(limit);
+      throwIfError(error);
+      return ((data ?? []) as Array<{
+        id: string;
+        attacker_team_id: string;
+        defender_team_id: string;
+        scheduled_by_hero_id: string;
+        scheduled_at: string;
+        starts_at: string;
+        status: TeamBattle['status'];
+        winner_team_id: string | null;
+        attacker_honor_delta: number;
+        defender_honor_delta: number;
+        battle_log: TeamBattleLog | null;
+        resolved_at: string | null;
+        attacker?: { name: string } | null;
+        defender?: { name: string } | null;
+        team_battle_participants?: Array<{
+          battle_id: string;
+          team_id: string;
+          hero_id: string;
+          checked_in_at: string;
+          heroes?: { name: string; level: number } | null;
+        }>;
+      }>).map(
+        (row): TeamBattle => ({
+          id: row.id,
+          attackerTeamId: row.attacker_team_id,
+          attackerTeamName: row.attacker?.name ?? 'Time Atacante',
+          defenderTeamId: row.defender_team_id,
+          defenderTeamName: row.defender?.name ?? 'Time Defensor',
+          scheduledByHeroId: row.scheduled_by_hero_id,
+          scheduledAt: row.scheduled_at,
+          startsAt: row.starts_at,
+          status: row.status,
+          winnerTeamId: row.winner_team_id,
+          attackerHonorDelta: row.attacker_honor_delta,
+          defenderHonorDelta: row.defender_honor_delta,
+          battleLog: row.battle_log,
+          resolvedAt: row.resolved_at,
+          participants: (row.team_battle_participants ?? []).map((p) => ({
+            battleId: p.battle_id,
+            teamId: p.team_id,
+            heroId: p.hero_id,
+            heroName: p.heroes?.name ?? 'Herói',
+            heroLevel: p.heroes?.level ?? 1,
+            checkedInAt: p.checked_in_at,
+          })),
+        }),
+      );
+    },
+
+    async listScheduledTeamBattlesDue(nowIso) {
+      const { data, error } = await client
+        .from('team_battles')
+        .select(
+          '*, attacker:teams!team_battles_attacker_team_id_fkey(name), defender:teams!team_battles_defender_team_id_fkey(name), team_battle_participants(*, heroes(name, level))',
+        )
+        .eq('status', 'scheduled')
+        .lte('starts_at', nowIso)
+        .order('starts_at', { ascending: true });
+      throwIfError(error);
+      return ((data ?? []) as Array<{
+        id: string;
+        attacker_team_id: string;
+        defender_team_id: string;
+        scheduled_by_hero_id: string;
+        scheduled_at: string;
+        starts_at: string;
+        status: TeamBattle['status'];
+        winner_team_id: string | null;
+        attacker_honor_delta: number;
+        defender_honor_delta: number;
+        battle_log: TeamBattleLog | null;
+        resolved_at: string | null;
+        attacker?: { name: string } | null;
+        defender?: { name: string } | null;
+        team_battle_participants?: Array<{
+          battle_id: string;
+          team_id: string;
+          hero_id: string;
+          checked_in_at: string;
+          heroes?: { name: string; level: number } | null;
+        }>;
+      }>).map(
+        (row): TeamBattle => ({
+          id: row.id,
+          attackerTeamId: row.attacker_team_id,
+          attackerTeamName: row.attacker?.name ?? 'Time Atacante',
+          defenderTeamId: row.defender_team_id,
+          defenderTeamName: row.defender?.name ?? 'Time Defensor',
+          scheduledByHeroId: row.scheduled_by_hero_id,
+          scheduledAt: row.scheduled_at,
+          startsAt: row.starts_at,
+          status: row.status,
+          winnerTeamId: row.winner_team_id,
+          attackerHonorDelta: row.attacker_honor_delta,
+          defenderHonorDelta: row.defender_honor_delta,
+          battleLog: row.battle_log,
+          resolvedAt: row.resolved_at,
+          participants: (row.team_battle_participants ?? []).map((p) => ({
+            battleId: p.battle_id,
+            teamId: p.team_id,
+            heroId: p.hero_id,
+            heroName: p.heroes?.name ?? 'Herói',
+            heroLevel: p.heroes?.level ?? 1,
+            checkedInAt: p.checked_in_at,
+          })),
+        }),
+      );
+    },
+
+    async findTeamBattleById(battleId) {
+      const { data, error } = await client
+        .from('team_battles')
+        .select(
+          '*, attacker:teams!team_battles_attacker_team_id_fkey(name), defender:teams!team_battles_defender_team_id_fkey(name), team_battle_participants(*, heroes(name, level))',
+        )
+        .eq('id', battleId)
+        .maybeSingle();
+      throwIfError(error);
+      if (!data) return null;
+      const row = data as {
+        id: string;
+        attacker_team_id: string;
+        defender_team_id: string;
+        scheduled_by_hero_id: string;
+        scheduled_at: string;
+        starts_at: string;
+        status: TeamBattle['status'];
+        winner_team_id: string | null;
+        attacker_honor_delta: number;
+        defender_honor_delta: number;
+        battle_log: TeamBattleLog | null;
+        resolved_at: string | null;
+        attacker?: { name: string } | null;
+        defender?: { name: string } | null;
+        team_battle_participants?: Array<{
+          battle_id: string;
+          team_id: string;
+          hero_id: string;
+          checked_in_at: string;
+          heroes?: { name: string; level: number } | null;
+        }>;
+      };
+      return {
+        id: row.id,
+        attackerTeamId: row.attacker_team_id,
+        attackerTeamName: row.attacker?.name ?? 'Time Atacante',
+        defenderTeamId: row.defender_team_id,
+        defenderTeamName: row.defender?.name ?? 'Time Defensor',
+        scheduledByHeroId: row.scheduled_by_hero_id,
+        scheduledAt: row.scheduled_at,
+        startsAt: row.starts_at,
+        status: row.status,
+        winnerTeamId: row.winner_team_id,
+        attackerHonorDelta: row.attacker_honor_delta,
+        defenderHonorDelta: row.defender_honor_delta,
+        battleLog: row.battle_log,
+        resolvedAt: row.resolved_at,
+        participants: (row.team_battle_participants ?? []).map((p) => ({
+          battleId: p.battle_id,
+          teamId: p.team_id,
+          heroId: p.hero_id,
+          heroName: p.heroes?.name ?? 'Herói',
+          heroLevel: p.heroes?.level ?? 1,
+          checkedInAt: p.checked_in_at,
+        })),
+      };
+    },
+
+    async createTeamBattle(input) {
+      const { data, error } = await client
+        .from('team_battles')
+        .insert({
+          attacker_team_id: input.attackerTeamId,
+          defender_team_id: input.defenderTeamId,
+          scheduled_by_hero_id: input.scheduledByHeroId,
+          scheduled_at: input.scheduledAt,
+          starts_at: input.startsAt,
+          status: 'scheduled',
+        })
+        .select('id')
+        .single();
+      throwIfError(error);
+      const created = await this.findTeamBattleById((data as { id: string }).id);
+      if (!created) throw new Error('Failed to load created team battle');
+      return created;
+    },
+
+    async updateTeamBattle(battleId, patch) {
+      const mapped: Record<string, unknown> = {};
+      if (patch.status !== undefined) mapped.status = patch.status;
+      if (patch.winnerTeamId !== undefined) mapped.winner_team_id = patch.winnerTeamId;
+      if (patch.attackerHonorDelta !== undefined) {
+        mapped.attacker_honor_delta = patch.attackerHonorDelta;
+      }
+      if (patch.defenderHonorDelta !== undefined) {
+        mapped.defender_honor_delta = patch.defenderHonorDelta;
+      }
+      if (patch.battleLog !== undefined) mapped.battle_log = patch.battleLog;
+      if (patch.resolvedAt !== undefined) mapped.resolved_at = patch.resolvedAt;
+
+      const { error } = await client
+        .from('team_battles')
+        .update(mapped)
+        .eq('id', battleId);
+      throwIfError(error);
+      const updated = await this.findTeamBattleById(battleId);
+      if (!updated) throw new Error('Failed to load updated team battle');
+      return updated;
+    },
+
+    async addTeamBattleParticipant(input) {
+      const { error } = await client.from('team_battle_participants').upsert({
+        battle_id: input.battleId,
+        team_id: input.teamId,
+        hero_id: input.heroId,
+        checked_in_at: input.checkedInAt,
+      });
+      throwIfError(error);
+      const { data: heroRow } = await client
+        .from('heroes')
+        .select('name, level')
+        .eq('id', input.heroId)
+        .maybeSingle();
+      const hero = heroRow as { name: string; level: number } | null;
+      return {
+        battleId: input.battleId,
+        teamId: input.teamId,
+        heroId: input.heroId,
+        heroName: hero?.name ?? 'Herói',
+        heroLevel: hero?.level ?? 1,
+        checkedInAt: input.checkedInAt,
+      };
+    },
+
+    async removeTeamBattleParticipant(battleId, heroId) {
+      const { error } = await client
+        .from('team_battle_participants')
+        .delete()
+        .eq('battle_id', battleId)
+        .eq('hero_id', heroId);
+      throwIfError(error);
+    },
+
+    async getDailyPatrolProgress(heroId, patrolDateBrt) {
+      const { data, error } = await client
+        .from('hero_daily_patrol')
+        .select('*')
+        .eq('hero_id', heroId)
+        .eq('patrol_date', patrolDateBrt)
+        .maybeSingle();
+      throwIfError(error);
+      if (!data) {
+        return {
+          heroId,
+          patrolDate: patrolDateBrt,
+          missionsCompleted: 0,
+          trainingsCompleted: 0,
+          duelsCompleted: 0,
+          missionsClaimed: false,
+          trainingClaimed: false,
+          duelsClaimed: false,
+          bonusClaimed: false,
+        };
+      }
+      const row = data as {
+        hero_id: string;
+        patrol_date: string;
+        missions_completed: number;
+        trainings_completed: number;
+        duels_completed: number;
+        missions_claimed: boolean;
+        training_claimed: boolean;
+        duels_claimed: boolean;
+        bonus_claimed: boolean;
+      };
+      return {
+        heroId: row.hero_id,
+        patrolDate: row.patrol_date,
+        missionsCompleted: row.missions_completed,
+        trainingsCompleted: row.trainings_completed,
+        duelsCompleted: row.duels_completed,
+        missionsClaimed: row.missions_claimed,
+        trainingClaimed: row.training_claimed,
+        duelsClaimed: row.duels_claimed,
+        bonusClaimed: row.bonus_claimed,
+      };
+    },
+
+    async upsertDailyPatrolProgress(record: DailyPatrolRecord) {
+      const { error } = await client.from('hero_daily_patrol').upsert(
+        {
+          hero_id: record.heroId,
+          patrol_date: record.patrolDate,
+          missions_completed: record.missionsCompleted,
+          trainings_completed: record.trainingsCompleted,
+          duels_completed: record.duelsCompleted,
+          missions_claimed: record.missionsClaimed,
+          training_claimed: record.trainingClaimed,
+          duels_claimed: record.duelsClaimed,
+          bonus_claimed: record.bonusClaimed,
+        },
+        { onConflict: 'hero_id,patrol_date' },
+      );
+      throwIfError(error);
+      return { ...record };
+    },
+
+    async listHeroMessages(heroId, limit) {
+      const { data, error } = await client
+        .from('hero_messages')
+        .select('*')
+        .eq('hero_id', heroId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      throwIfError(error);
+      return (
+        (data ?? []) as Array<{
+          id: string;
+          hero_id: string;
+          kind: HeroMessageKind;
+          title: string;
+          body: string;
+          is_read: boolean;
+          metadata: Record<string, unknown> | null;
+          created_at: string;
+        }>
+      ).map(
+        (row): HeroMessage => ({
+          id: row.id,
+          heroId: row.hero_id,
+          kind: row.kind,
+          title: row.title,
+          body: row.body,
+          isRead: row.is_read,
+          metadata: row.metadata ?? {},
+          createdAt: row.created_at,
+        }),
+      );
+    },
+
+    async countUnreadHeroMessages(heroId) {
+      const { count, error } = await client
+        .from('hero_messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('hero_id', heroId)
+        .eq('is_read', false);
+      throwIfError(error);
+      return count ?? 0;
+    },
+
+    async createHeroMessage(input) {
+      const { data, error } = await client
+        .from('hero_messages')
+        .insert({
+          hero_id: input.heroId,
+          kind: input.kind,
+          title: input.title,
+          body: input.body,
+          is_read: false,
+          metadata: input.metadata ?? {},
+          created_at: input.createdAt,
+        })
+        .select('*')
+        .single();
+      throwIfError(error);
+      const row = data as {
+        id: string;
+        hero_id: string;
+        kind: HeroMessageKind;
+        title: string;
+        body: string;
+        is_read: boolean;
+        metadata: Record<string, unknown> | null;
+        created_at: string;
+      };
+      return {
+        id: row.id,
+        heroId: row.hero_id,
+        kind: row.kind,
+        title: row.title,
+        body: row.body,
+        isRead: row.is_read,
+        metadata: row.metadata ?? {},
+        createdAt: row.created_at,
+      };
+    },
+
+    async markHeroMessageRead(heroId, messageId) {
+      const { data, error } = await client
+        .from('hero_messages')
+        .update({ is_read: true })
+        .eq('hero_id', heroId)
+        .eq('id', messageId)
+        .select('*')
+        .maybeSingle();
+      throwIfError(error);
+      if (!data) return null;
+      const row = data as {
+        id: string;
+        hero_id: string;
+        kind: HeroMessageKind;
+        title: string;
+        body: string;
+        is_read: boolean;
+        metadata: Record<string, unknown> | null;
+        created_at: string;
+      };
+      return {
+        id: row.id,
+        heroId: row.hero_id,
+        kind: row.kind,
+        title: row.title,
+        body: row.body,
+        isRead: row.is_read,
+        metadata: row.metadata ?? {},
+        createdAt: row.created_at,
+      };
+    },
+
+    async markAllHeroMessagesRead(heroId) {
+      const { error } = await client
+        .from('hero_messages')
+        .update({ is_read: true })
+        .eq('hero_id', heroId)
+        .eq('is_read', false);
+      throwIfError(error);
+    },
+
+    async deleteHeroMessage(heroId, messageId) {
+      const { error } = await client
+        .from('hero_messages')
+        .delete()
+        .eq('hero_id', heroId)
+        .eq('id', messageId);
+      throwIfError(error);
+    },
+
+    async markRevengeUsedOnMessages(heroId, attackerId) {
+      const { data, error } = await client
+        .from('hero_messages')
+        .select('id, metadata')
+        .eq('hero_id', heroId)
+        .eq('kind', 'duel_defense');
+      throwIfError(error);
+      for (const row of (data ?? []) as Array<{
+        id: string;
+        metadata: Record<string, unknown> | null;
+      }>) {
+        const meta = row.metadata ?? {};
+        if (meta.attackerId === attackerId && !meta.revengeUsed) {
+          const { error: updError } = await client
+            .from('hero_messages')
+            .update({ metadata: { ...meta, revengeUsed: true } })
+            .eq('id', row.id);
+          throwIfError(updError);
+        }
+      }
     },
   };
 }

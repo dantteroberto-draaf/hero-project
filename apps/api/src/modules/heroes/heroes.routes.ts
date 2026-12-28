@@ -1,9 +1,12 @@
 import {
+  HERO_POSE_CATALOG,
+  REVENGE_WINDOW_HOURS,
   calculateEffectiveStats,
   calculateMaxHp,
-  calculateSellPricePilas,
-  estimateItemBasePilasValue,
+  calculateTeamBonuses,
+  extractVisualAssetKeys,
   getBrtDateString,
+  simulateCombat,
   type AvatarConfig,
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
@@ -18,19 +21,59 @@ import {
 } from './hero-state.service.js';
 
 const STARTER_POSES = ['maos_na_cintura', 'bracos_cruzados'] as const;
-const STARTER_EQUIPPED_TEMPLATE_IDS = [
-  'chest_regata_canelada_justica',
-  'weapon_chinelo_arremesso',
-] as const;
 
 const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
+  gender: 'masculino',
   skinTone: '#f1c27d',
   hairStyle: 'curto_classico',
   hairColor: '#1f2937',
   faceStyle: 'confiante',
-  suitPrimaryColor: '#2563eb',
-  suitSecondaryColor: '#facc15',
+  eyeStyle: 'classico',
+  mouthStyle: 'sorriso',
+  eyebrowStyle: 'normal',
+  faceShape: 'oval',
+  showWeapon: true,
+  suitPrimaryColor: '#f8fafc',
+  suitSecondaryColor: '#38bdf8',
 };
+
+const eyeStyleSchema = z.enum([
+  'classico',
+  'anime',
+  'determinado',
+  'fofo',
+  'desconfiado',
+  'fechado',
+]);
+
+const mouthStyleSchema = z.enum([
+  'sorriso',
+  'serio',
+  'sorrisao',
+  'malandro',
+  'surpreso',
+  'determinado',
+]);
+
+const eyebrowStyleSchema = z.enum([
+  'normal',
+  'grossa',
+  'arqueada',
+  'brava',
+  'fina',
+  'unibrow',
+]);
+
+const faceShapeSchema = z.enum(['oval', 'quadrado', 'redondo', 'afilado', 'coracao']);
+
+const noseStyleSchema = z.enum([
+  'classico',
+  'batata',
+  'pontudo',
+  'arrebitado',
+  'largo',
+  'fino',
+]);
 
 const createHeroSchema = z.object({
   name: z
@@ -42,10 +85,17 @@ const createHeroSchema = z.object({
   activePoseId: z.enum(STARTER_POSES).optional(),
   avatarConfig: z
     .object({
+      gender: z.enum(['masculino', 'feminino']).optional(),
       skinTone: z.string().min(1),
       hairStyle: z.string().min(1),
       hairColor: z.string().min(1),
       faceStyle: z.string().min(1),
+      eyeStyle: eyeStyleSchema.optional(),
+      mouthStyle: mouthStyleSchema.optional(),
+      eyebrowStyle: eyebrowStyleSchema.optional(),
+      noseStyle: noseStyleSchema.optional(),
+      faceShape: faceShapeSchema.optional(),
+      showWeapon: z.boolean().optional(),
       suitPrimaryColor: z.string().min(1),
       suitSecondaryColor: z.string().min(1),
     })
@@ -54,6 +104,33 @@ const createHeroSchema = z.object({
 
 const selectPoseSchema = z.object({
   poseId: z.string().trim().min(1),
+});
+
+const unlockPoseSchema = z.object({
+  poseId: z.string().trim().min(1),
+  autoEquip: z.boolean().optional(),
+});
+
+const updateAppearanceSchema = z.object({
+  title: z.string().trim().min(2, 'Título deve ter pelo menos 2 caracteres.').max(40).optional(),
+  bio: z.string().trim().max(160, 'Bio deve ter no máximo 160 caracteres.').optional(),
+  avatarConfig: z
+    .object({
+      gender: z.enum(['masculino', 'feminino']).optional(),
+      skinTone: z.string().min(1).optional(),
+      hairStyle: z.string().min(1).optional(),
+      hairColor: z.string().min(1).optional(),
+      faceStyle: z.string().min(1).optional(),
+      eyeStyle: eyeStyleSchema.optional(),
+      mouthStyle: mouthStyleSchema.optional(),
+      eyebrowStyle: eyebrowStyleSchema.optional(),
+      noseStyle: noseStyleSchema.optional(),
+      faceShape: faceShapeSchema.optional(),
+      showWeapon: z.boolean().optional(),
+      suitPrimaryColor: z.string().min(1).optional(),
+      suitSecondaryColor: z.string().min(1).optional(),
+    })
+    .optional(),
 });
 
 export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) => {
@@ -95,30 +172,180 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
 
     await repo.unlockHeroPoses(hero.id, STARTER_POSES, nowIso);
 
-    const templates = await repo.listItemTemplates();
-    const templateMap = new Map(templates.map((t) => [t.id, t]));
-    for (const templateId of STARTER_EQUIPPED_TEMPLATE_IDS) {
-      const tpl = templateMap.get(templateId);
-      if (tpl) {
-        const sellPricePilas = calculateSellPricePilas(
-          estimateItemBasePilasValue(tpl.rarity, 1),
-          ctx.random,
-        );
-        await repo.addInventoryItem({
-          heroId: hero.id,
-          templateId,
-          itemLevel: 1,
-          isEquipped: true,
-          isTransmog: false,
-          sellPricePilas,
-          acquiredAt: nowIso,
-        });
-      }
+    await repo.createHeroMessage({
+      heroId: hero.id,
+      kind: 'system',
+      title: 'Bem-vindo à Vizinhança!',
+      body: 'Seu Correio do Herói chegou! Aqui você recebe relatórios de defesa (com direito a Revanche!), convites de Time e resultados de combates.',
+      createdAt: nowIso,
+    });
+
+    // No ambiente dev com rivais semeados, cria 1 ataque passado de Dr. Taxa Extra para testar Revanche imediatamente.
+    const devRival = await repo.findHeroByUserId('dev-rival-taxa');
+    if (devRival && devRival.id !== hero.id) {
+      const rivalInventory = await repo.listHeroInventory(devRival.id);
+      const rivalEff = calculateEffectiveStats({
+        baseStats: devRival.stats,
+        equippedItems: rivalInventory,
+        skillsBoosterPercent: 0,
+      });
+      const sampleLog = simulateCombat(
+        {
+          id: devRival.id,
+          name: devRival.name,
+          title: devRival.title,
+          level: devRival.level,
+          stats: rivalEff.stats,
+          weaponDamage: rivalEff.weaponDamage,
+          specialEffects: rivalEff.specialEffects,
+          visual: {
+            poseId: devRival.activePoseId,
+            avatarConfig: devRival.avatarConfig,
+            equippedAssetKeys: extractVisualAssetKeys(rivalInventory),
+          },
+        },
+        {
+          id: hero.id,
+          name: hero.name,
+          title: hero.title,
+          level: hero.level,
+          stats: hero.stats,
+          weaponDamage: 0,
+          specialEffects: [],
+          visual: {
+            poseId: hero.activePoseId,
+            avatarConfig: hero.avatarConfig,
+            equippedAssetKeys: {},
+          },
+        },
+        { seed: `welcome-duel:${hero.id}` },
+      );
+      const forcedLog = { ...sampleLog, winnerId: devRival.id };
+      const revengeExpiresAt = new Date(
+        now.getTime() + REVENGE_WINDOW_HOURS * 60 * 60 * 1000,
+      ).toISOString();
+      const welcomeDuel = await repo.createDuel({
+        attackerId: devRival.id,
+        defenderId: hero.id,
+        winnerId: devRival.id,
+        honorDelta: 0,
+        pilasReward: 0,
+        isRevenge: false,
+        revengeExpiresAt,
+        combatLog: forcedLog,
+        createdAt: nowIso,
+      });
+      await repo.createHeroMessage({
+        heroId: hero.id,
+        kind: 'duel_defense',
+        title: `${devRival.name} te provocou no portão!`,
+        body: `${devRival.name} deixou uma taxinha de boas-vindas no seu quintal. Dê uma Revanche em até 24h para ganhar +25% de Honra!`,
+        metadata: {
+          duelId: welcomeDuel.id,
+          attackerId: devRival.id,
+          attackerName: devRival.name,
+          attackerLevel: devRival.level,
+          defenderWon: false,
+          honorDelta: 0,
+          revengeExpiresAt,
+          revengeUsed: false,
+        },
+        createdAt: nowIso,
+      });
     }
 
+    // Heróis começam sem nenhum traje equipado (de pijama e descalços, estilo Hero Zero).
     const state = await consolidateHeroRecord(repo, hero, now);
     const payload = await buildFullHeroPayload(repo, state, now);
     return reply.code(201).send(payload);
+  });
+
+  fastify.patch('/me/hero/appearance', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const body = updateAppearanceSchema.parse(request.body);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const nextAvatarConfig: AvatarConfig = {
+      ...state.hero.avatarConfig,
+      ...(body.avatarConfig ?? {}),
+    };
+
+    const updatedHero = await repo.updateHero(state.hero.id, {
+      title: body.title ?? state.hero.title,
+      bio: body.bio !== undefined ? body.bio : state.hero.bio,
+      avatarConfig: nextAvatarConfig,
+    });
+
+    return { hero: updatedHero };
+  });
+
+  fastify.get('/hero/poses', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const unlockedSet = new Set(await repo.listHeroPoseIds(state.hero.id));
+
+    return {
+      activePoseId: state.hero.activePoseId,
+      poses: HERO_POSE_CATALOG.map((pose) => ({
+        ...pose,
+        unlocked: unlockedSet.has(pose.id),
+        isActive: state.hero.activePoseId === pose.id,
+      })),
+    };
+  });
+
+  fastify.post('/hero/poses/unlock', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const body = unlockPoseSchema.parse(request.body);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const poseItem = HERO_POSE_CATALOG.find((p) => p.id === body.poseId);
+    if (!poseItem) {
+      throw new HttpError(404, 'POSE_NOT_FOUND', 'Pose não encontrada no catálogo.');
+    }
+
+    const unlockedPoseIds = await repo.listHeroPoseIds(state.hero.id);
+    if (unlockedPoseIds.includes(poseItem.id)) {
+      throw new HttpError(409, 'POSE_ALREADY_UNLOCKED', 'Você já desbloqueou esta pose.');
+    }
+
+    if (poseItem.costPilas > 0 && state.hero.pilas < poseItem.costPilas) {
+      throw new HttpError(
+        400,
+        'INSUFFICIENT_PILAS',
+        `Pilas insuficientes (necessário: ${poseItem.costPilas}).`,
+      );
+    }
+
+    if (poseItem.costChurros > 0 && state.hero.churros < poseItem.costChurros) {
+      throw new HttpError(
+        400,
+        'INSUFFICIENT_CHURROS',
+        `Churros insuficientes (necessário: ${poseItem.costChurros}).`,
+      );
+    }
+
+    await repo.unlockHeroPoses(state.hero.id, [poseItem.id], now.toISOString());
+
+    const updatedHero = await repo.updateHero(state.hero.id, {
+      pilas: state.hero.pilas - poseItem.costPilas,
+      churros: state.hero.churros - poseItem.costChurros,
+      activePoseId: body.autoEquip ? poseItem.id : state.hero.activePoseId,
+    });
+
+    const nextUnlocked = [...unlockedPoseIds, poseItem.id];
+    return {
+      hero: updatedHero,
+      unlockedPoseIds: nextUnlocked,
+      activePoseId: updatedHero.activePoseId,
+    };
   });
 
   fastify.post('/hero/pose', { preHandler: ctx.requireAuth }, async (request) => {
@@ -155,18 +382,25 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
       throw new HttpError(404, 'HERO_NOT_FOUND', 'Herói não encontrado.');
     }
 
-    const [viewerHero, inventory, boosters, rank] = await Promise.all([
+    const [viewerHero, inventory, boosters, rank, targetTeamMember] = await Promise.all([
       repo.findHeroByUserId(userId),
       repo.listHeroInventory(targetHero.id),
       repo.listHeroBoosters(targetHero.id),
       repo.findHeroRank(targetHero.id),
+      repo.findTeamMemberByHeroId(targetHero.id),
     ]);
+
+    const targetTeam = targetTeamMember
+      ? await repo.findTeamById(targetTeamMember.teamId)
+      : null;
+    const targetTeamBonuses = calculateTeamBonuses(targetTeam);
 
     const skillsBooster = getActiveBoosterByType(boosters, 'skills', now);
     const effectiveStats = calculateEffectiveStats({
       baseStats: targetHero.stats,
       equippedItems: inventory,
       skillsBoosterPercent: skillsBooster?.bonusPercent ?? 0,
+      teamSkillsBonusPercent: targetTeamBonuses.skillsBaseBonusPercent,
     });
     const maxHp = calculateMaxHp(effectiveStats.stats.resistencia, targetHero.level);
 
@@ -175,12 +409,22 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
         id: targetHero.id,
         name: targetHero.name,
         title: targetHero.title,
+        bio: targetHero.bio,
         level: targetHero.level,
         honor: targetHero.honor,
         activePoseId: targetHero.activePoseId,
         avatarConfig: targetHero.avatarConfig,
         stats: targetHero.stats,
       },
+      team: targetTeam && targetTeamMember
+        ? {
+            id: targetTeam.id,
+            name: targetTeam.name,
+            honor: targetTeam.honor,
+            role: targetTeamMember.role,
+            emblemConfig: targetTeam.emblemConfig,
+          }
+        : null,
       rank,
       maxHp,
       effectiveStats,
