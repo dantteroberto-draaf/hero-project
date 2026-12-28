@@ -309,4 +309,27 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       hero: updatedHero,
     };
   });
+
+  // Desistir libera o herói na hora, mas não devolve Energia nem paga recompensa.
+  fastify.post('/missions/cancel', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const activeMission = await repo.findRunningMission(state.hero.id);
+    if (!activeMission) {
+      throw new HttpError(404, 'NO_ACTIVE_MISSION', 'Nenhuma missão em andamento.');
+    }
+    if (now.getTime() >= new Date(activeMission.endsAt).getTime()) {
+      throw new HttpError(
+        409,
+        'MISSION_ALREADY_FINISHED',
+        'A missão já terminou: resgate a recompensa em vez de cancelar.',
+      );
+    }
+
+    await repo.updateActiveMission(activeMission.id, { status: 'cancelled' });
+    return { cancelledMissionId: activeMission.id, hero: state.hero };
+  });
 };

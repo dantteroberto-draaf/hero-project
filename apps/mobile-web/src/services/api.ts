@@ -426,6 +426,12 @@ export const startMission = (token: string, templateId: string) =>
 export const claimMission = (token: string) =>
   apiFetch<MissionClaimResponse>('/missions/claim', { token, method: 'POST' });
 
+export const cancelMission = (token: string) =>
+  apiFetch<{ cancelledMissionId: string; hero: Hero }>('/missions/cancel', {
+    token,
+    method: 'POST',
+  });
+
 export const refillResource = (token: string, resource: 'energy' | 'courage') =>
   apiFetch<RefillResponse>('/resources/refill', {
     token,

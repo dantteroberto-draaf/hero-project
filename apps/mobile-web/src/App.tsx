@@ -8,6 +8,7 @@ import { LandscapeGameFrame } from './components/LandscapeGameFrame';
 import { SceneBackdrop } from './components/SceneBackdrop';
 import { TopHudBar } from './components/TopHudBar';
 import { useAuth } from './hooks/useAuth';
+import { useServerCountdown } from './hooks/useCountdown';
 import { useHero } from './hooks/useGameData';
 import { AuthGatePage } from './pages/AuthGatePage';
 import { BoostersPage } from './pages/BoostersPage';
@@ -34,6 +35,8 @@ export function App() {
     title: string;
     badges: string[];
   } | null>(null);
+
+  const missionCountdown = useServerCountdown(heroQuery.data?.activeMission, heroQuery.dataUpdatedAt);
 
   const handleSelectTab = (tab: NavTab) => {
     setVisitedHeroId(null);
@@ -159,7 +162,11 @@ export function App() {
           onOpenInbox={() => setInboxOpen(true)}
           onOpenPatrol={() => setPatrolOpen(true)}
         />
-        <BottomNavDock activeTab={activeTab} onSelect={handleSelectTab} />
+        <BottomNavDock
+          activeTab={activeTab}
+          onSelect={handleSelectTab}
+          missionStatus={missionCountdown.isRunning ? (missionCountdown.isFinished ? 'ready' : 'running') : null}
+        />
 
         {inboxOpen && (
           <InboxModal

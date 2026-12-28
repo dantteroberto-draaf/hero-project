@@ -1,4 +1,5 @@
 import { PixelNavIcon } from './PixelNavIcon';
+import { UiIcon } from './UiIcon';
 
 export type NavTab =
   | 'hero'
@@ -30,9 +31,11 @@ const DOCK_ITEMS: readonly DockItem[] = [
 interface BottomNavDockProps {
   activeTab: NavTab;
   onSelect: (tab: NavTab) => void;
+  /** Missão em andamento: `ready` quando já dá para resgatar. */
+  missionStatus?: 'running' | 'ready' | null;
 }
 
-export function BottomNavDock({ activeTab, onSelect }: BottomNavDockProps) {
+export function BottomNavDock({ activeTab, onSelect, missionStatus = null }: BottomNavDockProps) {
   return (
     <nav
       aria-label="Navegação inferior"
@@ -58,6 +61,18 @@ export function BottomNavDock({ activeTab, onSelect }: BottomNavDockProps) {
                     : 'border-amber-500/85 ring-2 ring-slate-950 shadow-[0_3px_0_0_#020617] group-hover:border-yellow-300'
                 }`}
               >
+                {id === 'missions' && missionStatus && (
+                  <span
+                    title={missionStatus === 'ready' ? 'Recompensa pronta' : 'Missão em andamento'}
+                    className={`hud-count z-20 ${
+                      missionStatus === 'ready'
+                        ? 'hud-count-blink bg-yellow-400 text-slate-950'
+                        : 'bg-sky-500 text-white'
+                    }`}
+                  >
+                    {missionStatus === 'ready' ? '!' : <UiIcon name="clock" className="h-4 w-4" />}
+                  </span>
+                )}
                 <span className="pointer-events-none absolute inset-x-2.5 top-1 h-1.5 rounded-full bg-white/30" />
                 <PixelNavIcon
                   tab={id}

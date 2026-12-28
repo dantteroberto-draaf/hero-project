@@ -16,6 +16,7 @@ import {
   attackDuel,
   buyShopOffer,
   buyTeamUpgrade,
+  cancelMission,
   cancelTeamBattleCheckIn,
   changeTeamMemberRole,
   checkInTeamBattle,
@@ -222,6 +223,15 @@ export function useClaimMission() {
   const invalidateAll = useInvalidateAll();
   return useMutation({
     mutationFn: () => claimMission(token as string),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useCancelMission() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: () => cancelMission(token as string),
     onSuccess: invalidateAll,
   });
 }
