@@ -1,5 +1,5 @@
 import { getDailyRefillCost } from '@hero/shared';
-import { Clock, Gift, Lock, MapPin, Swords, X, Zap } from 'lucide-react';
+import { UiIcon } from '../components/UiIcon';
 import { useState } from 'react';
 import { CombatViewer } from '../components/CombatViewer';
 import { useCountdown } from '../hooks/useCountdown';
@@ -24,22 +24,26 @@ const MISSION_PIN_POSITIONS: Readonly<Record<string, { x: number; y: number }>> 
   suburbio_saci_apagao: { x: 68, y: 34 },
   suburbio_boto_baile: { x: 84, y: 48 },
   suburbio_curupira_asfalto: { x: 90, y: 70 },
-  // Posições para as demais regiões (níveis 10, 20, 30, 40, 50)
-  centro_fila_banco: { x: 25, y: 55 },
-  centro_camelodromo: { x: 52, y: 64 },
-  centro_cuca_lab: { x: 76, y: 44 },
-  litoral_guarda_sol: { x: 24, y: 58 },
-  litoral_conta_quiosque: { x: 52, y: 46 },
-  litoral_iara_boleto: { x: 78, y: 62 },
-  sertao_ventilador_heroi: { x: 26, y: 54 },
-  sertao_caminhao_pipa: { x: 54, y: 62 },
-  sertao_mula_turbo: { x: 78, y: 46 },
-  mata_wifi_zero: { x: 28, y: 46 },
-  mata_mosquitos_titan: { x: 53, y: 62 },
-  mata_mapinguari_selva: { x: 77, y: 50 },
-  capital_carimbo_dourado: { x: 26, y: 56 },
-  capital_planalto_espacial: { x: 52, y: 46 },
-  capital_boitata_supremo: { x: 76, y: 58 },
+  // Centro Caótico (calibrado sobre centro_caotico.png)
+  centro_fila_banco: { x: 22, y: 58 },
+  centro_camelodromo: { x: 59, y: 80 },
+  centro_cuca_lab: { x: 78, y: 31 },
+  // Litoral Turístico (calibrado sobre litoral_turistico.png)
+  litoral_guarda_sol: { x: 44, y: 69 },
+  litoral_conta_quiosque: { x: 53, y: 36 },
+  litoral_iara_boleto: { x: 82, y: 69 },
+  // Sertão Escaldante (calibrado sobre sertao_escaldante.png)
+  sertao_ventilador_heroi: { x: 32, y: 58 },
+  sertao_caminhao_pipa: { x: 53, y: 68 },
+  sertao_mula_turbo: { x: 80, y: 55 },
+  // Mata Fechada (calibrado sobre mata_fechada.png)
+  mata_wifi_zero: { x: 24, y: 24 },
+  mata_mosquitos_titan: { x: 53, y: 71 },
+  mata_mapinguari_selva: { x: 78, y: 45 },
+  // Brasília Cósmica (calibrado sobre capital_cosmica.png)
+  capital_carimbo_dourado: { x: 19, y: 52 },
+  capital_planalto_espacial: { x: 47, y: 33 },
+  capital_boitata_supremo: { x: 80, y: 42 },
 };
 
 const REGION_GRADIENTS: Readonly<Record<string, string>> = {
@@ -87,7 +91,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
         <img
           src={currentRegion.mapImage}
           alt={`Mapa da região ${currentRegion.name}`}
-          className="absolute inset-0 h-full w-full object-cover select-none"
+          className="pixel-art absolute inset-0 h-full w-full object-cover select-none"
           draggable={false}
         />
       ) : (
@@ -103,13 +107,13 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
       {currentRegion && !currentRegion.unlocked && (
         <div className="pointer-events-none absolute inset-0 z-15 flex items-center justify-center">
           <div className="hq-card max-w-sm bg-slate-950/90 px-6 py-4 text-center text-white backdrop-blur-md">
-            <Lock className="mx-auto mb-2 h-8 w-8 text-yellow-400" />
+            <UiIcon name="lock" className="mx-auto mb-2 h-8 w-8" />
             <h2 className="hq-title text-2xl text-yellow-300">{currentRegion.name}</h2>
-            <p className="mt-1 text-xs font-bold text-slate-200">{currentRegion.subtitle}</p>
-            <div className="mt-2 inline-block rounded-full border-2 border-yellow-400 bg-yellow-400/20 px-3 py-1 text-xs font-black text-yellow-300">
+            <p className="mt-1 text-xs xl:text-sm font-bold text-slate-200">{currentRegion.subtitle}</p>
+            <div className="mt-2 inline-block rounded-full border-2 border-yellow-400 bg-yellow-400/20 px-3 py-1 text-xs xl:text-sm font-black text-yellow-300">
               Desbloqueia no Nível {currentRegion.unlockLevel}
             </div>
-            <div className="mt-1.5 text-[10px] font-bold text-emerald-300">
+            <div className="mt-1.5 text-[10px] xl:text-[13px] font-bold text-emerald-300">
               Mais XP, mais Pilas e itens com atributos muito maiores!
             </div>
           </div>
@@ -141,7 +145,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
             } ${isRunning ? 'animate-bounce' : isSelected ? 'scale-115' : ''}`}
           >
             <div
-              className={`flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-slate-950 shadow-[0_4px_0_0_rgba(2,6,23,0.9)] sm:h-11 sm:w-11 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-slate-950 shadow-[0_4px_0_0_rgba(2,6,23,0.9)] sm:h-12 sm:w-12 xl:h-16 xl:w-16 ${
                 isRunning
                   ? 'bg-yellow-400 text-slate-950 ring-4 ring-yellow-200'
                   : !mission.unlocked
@@ -152,15 +156,14 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
               } ${isSelected ? 'ring-4 ring-white' : ''}`}
             >
               {!mission.unlocked ? (
-                <Lock className="h-4 w-4" />
+                <UiIcon name="lock" className="h-6 w-6 xl:h-8 xl:w-8" />
               ) : mission.type === 'combat' ? (
-                <Swords className="h-5 w-5" />
+                <UiIcon name="swords" className="h-8 w-8 xl:h-12 xl:w-12" />
               ) : (
-                <Clock className="h-5 w-5" />
+                <UiIcon name="clock" className="h-8 w-8 xl:h-12 xl:w-12" />
               )}
             </div>
-            <span className="mt-0.5 block max-w-[105px] truncate rounded border border-slate-950 bg-slate-950/85 px-1.5 py-0.5 text-[8px] font-extrabold text-yellow-200 shadow">
-              {mission.type === 'combat' ? '⚔ ' : ''}
+            <span className="mt-0.5 block max-w-[105px] xl:max-w-[170px] truncate rounded border border-slate-950 bg-slate-950/85 px-1.5 py-0.5 text-[8px] xl:text-[11px] font-extrabold text-yellow-200 shadow">
               {mission.title}
             </span>
           </button>
@@ -168,7 +171,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
       })}
 
       {/* Floating top strip: Region Switcher + Energy Refill */}
-      <div className="pointer-events-none absolute inset-x-3 top-14 z-20 flex flex-wrap items-center justify-between gap-2">
+      <div className="pointer-events-none absolute inset-x-3 top-14 xl:top-[74px] z-20 flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex max-w-[75%] items-center gap-1 overflow-x-auto rounded-full border-2 border-slate-950 bg-slate-950/85 p-1 backdrop-blur-sm">
           {regions.map((region) => {
             const active = region.id === currentRegion?.id;
@@ -181,7 +184,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
                   setSelectedMissionId(null);
                   setErrorMsg(null);
                 }}
-                className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold transition-colors ${
+                className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] xl:text-[13px] font-extrabold transition-colors ${
                   active
                     ? 'bg-yellow-400 text-slate-950'
                     : region.unlocked
@@ -190,9 +193,9 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
                 }`}
               >
                 {region.unlocked ? (
-                  <MapPin className="h-3 w-3" />
+                  <UiIcon name="pin" />
                 ) : (
-                  <Lock className="h-3 w-3" />
+                  <UiIcon name="lock" />
                 )}
                 <span>{region.name}</span>
                 {region.unlockLevel > 1 && (
@@ -212,23 +215,23 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
             setErrorMsg(null);
             refillResource.mutate('energy', { onError: (e) => setErrorMsg(e.message) });
           }}
-          className="hq-button pointer-events-auto flex cursor-pointer items-center gap-1 bg-yellow-400 px-3 py-1 text-[11px] text-slate-950 disabled:opacity-50"
+          className="hq-button pointer-events-auto flex cursor-pointer items-center gap-1 bg-yellow-400 px-3 py-1 text-[11px] xl:text-sm text-slate-950 disabled:opacity-50"
         >
-          <Zap className="h-3.5 w-3.5 fill-slate-900" />
+          <UiIcon name="zap" />
           Recarregar ({refillCost} Pilas • {data?.energy.dailyRefillsRemaining ?? 2}/2)
         </button>
       </div>
 
       {/* Active Mission Banner */}
       {activeMission && (
-        <div className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border-[2.5px] border-slate-950 bg-yellow-300/95 px-4 py-1.5 text-slate-950 shadow-xl">
+        <div className="absolute left-1/2 top-24 xl:top-[124px] z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border-[2.5px] border-slate-950 bg-yellow-300/95 px-4 py-1.5 text-slate-950 shadow-xl">
           <div className="min-w-0">
-            <div className="text-[9px] font-black uppercase text-amber-900">Em Andamento</div>
+            <div className="text-[9px] xl:text-xs font-black uppercase text-amber-900">Em Andamento</div>
             <div className="hq-title truncate text-base leading-tight">
               {activeTemplate?.title ?? activeMission.templateId}
             </div>
           </div>
-          <div className="rounded-lg border-2 border-slate-950 bg-white px-2.5 py-0.5 font-mono text-xs font-extrabold">
+          <div className="rounded-lg border-2 border-slate-950 bg-white px-2.5 py-0.5 font-mono text-xs xl:text-sm font-extrabold">
             {countdown.isFinished ? 'PRONTA!' : countdown.formatted}
           </div>
           <button
@@ -241,16 +244,16 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
                 onError: (e) => setErrorMsg(e.message),
               });
             }}
-            className="hq-button flex cursor-pointer items-center gap-1 bg-emerald-500 px-3 py-1 text-[11px] text-white disabled:opacity-50"
+            className="hq-button flex cursor-pointer items-center gap-1 bg-emerald-500 px-3 py-1 text-[11px] xl:text-sm text-white disabled:opacity-50"
           >
-            <Gift className="h-3.5 w-3.5" />
+            <UiIcon name="gift" />
             Resgatar!
           </button>
         </div>
       )}
 
       {lastClaim && !lastClaim.combatLog && (
-        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border-2 border-emerald-400 bg-emerald-950/95 px-4 py-2 text-xs font-extrabold text-emerald-100 shadow-xl">
+        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border-2 border-emerald-400 bg-emerald-950/95 px-4 py-2 text-xs xl:text-sm font-extrabold text-emerald-100 shadow-xl">
           <span>
             Concluída! +{lastClaim.xpGained} XP • +{lastClaim.pilasGained} Pilas
             {lastClaim.levelsGained > 0 ? ` • +${lastClaim.levelsGained} Nível!` : ''}
@@ -261,7 +264,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
           <button
             type="button"
             onClick={() => setLastClaim(null)}
-            className="cursor-pointer rounded bg-white px-2 py-0.5 text-[10px] text-slate-950"
+            className="cursor-pointer rounded bg-white px-2 py-0.5 text-[10px] xl:text-[13px] text-slate-950"
           >
             OK
           </button>
@@ -269,7 +272,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
       )}
 
       {errorMsg && (
-        <div className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-lg border-2 border-red-400 bg-red-950/95 px-3 py-1.5 text-xs font-bold text-red-100 shadow-lg">
+        <div className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-lg border-2 border-red-400 bg-red-950/95 px-3 py-1.5 text-xs xl:text-sm font-bold text-red-100 shadow-lg">
           {errorMsg}
         </div>
       )}
@@ -280,7 +283,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
           <div className="mb-1 flex items-start justify-between gap-2">
             <div>
               <span
-                className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                className={`rounded px-1.5 py-0.5 text-[9px] xl:text-xs font-black uppercase ${
                   selectedMission.type === 'combat'
                     ? 'bg-rose-500 text-white'
                     : 'bg-emerald-400 text-slate-950'
@@ -297,21 +300,21 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
               onClick={() => setSelectedMissionId(null)}
               className="cursor-pointer rounded p-0.5 text-slate-300 hover:bg-slate-800"
             >
-              <X className="h-4 w-4" />
+              <UiIcon name="close" />
             </button>
           </div>
 
-          <p className="text-[11px] leading-snug text-slate-200">{selectedMission.description}</p>
+          <p className="text-[11px] xl:text-sm leading-snug text-slate-200">{selectedMission.description}</p>
 
           {selectedMission.enemyConfig && (
-            <div className="mt-2 rounded border border-rose-400/50 bg-rose-950/60 px-2 py-1 text-[10px] font-bold text-rose-200">
+            <div className="mt-2 rounded border border-rose-400/50 bg-rose-950/60 px-2 py-1 text-[10px] xl:text-[13px] font-bold text-rose-200">
               Inimigo: <strong>{selectedMission.enemyConfig.name}</strong>
             </div>
           )}
 
-          <div className="mt-2 flex items-center justify-between rounded bg-slate-900 px-2 py-1 text-[10px] font-bold">
+          <div className="mt-2 flex items-center justify-between rounded bg-slate-900 px-2 py-1 text-[10px] xl:text-[13px] font-bold">
             <span className="flex items-center gap-1 text-amber-300">
-              <Zap className="h-3 w-3 fill-amber-300" />
+              <UiIcon name="zap" />
               {selectedMission.energyCost} • {selectedMission.durationSeconds}s
             </span>
             <span className="text-emerald-300">
@@ -333,7 +336,7 @@ export function MissionsPage({ heroData }: MissionsPageProps) {
                 onError: (e) => setErrorMsg(e.message),
               });
             }}
-            className="hq-button mt-2 w-full cursor-pointer bg-emerald-500 py-1.5 text-xs text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="hq-button mt-2 w-full cursor-pointer bg-emerald-500 py-1.5 text-xs xl:text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             {!selectedMission.unlocked
               ? `Região bloqueada`

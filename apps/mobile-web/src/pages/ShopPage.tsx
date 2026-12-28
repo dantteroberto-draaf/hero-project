@@ -1,18 +1,21 @@
 import {
   EQUIPMENT_SLOT_LABELS_PT,
   ITEM_RARITY_LABELS_PT,
+  compareItemStats,
   type HeroInventoryItem,
   type ShopOffer,
 } from '@hero/shared';
-import { Coins, Cookie, RefreshCw, ShoppingBag, Store } from 'lucide-react';
-import { useState } from 'react';
+import { UiIcon } from '../components/UiIcon';
+import { useEffect, useState } from 'react';
 import { HeroCenterStage } from '../components/HeroCenterStage';
 import {
-  ItemSlotIcon,
+  ItemArtwork,
   RARITY_BADGE_CLASS,
   RARITY_BORDER_CLASS,
+  UpgradeArrowBadge,
 } from '../components/ItemGlyph';
 import { ItemTooltip, type TooltipTarget } from '../components/ItemTooltip';
+import { ResourcePixelIcon } from '../components/ResourcePixelIcon';
 import {
   useBuyShopOffer,
   useInventory,
@@ -38,6 +41,18 @@ export function ShopPage({ heroData }: ShopPageProps) {
   const [draggingItem, setDraggingItem] = useState<HeroInventoryItem | null>(null);
   const [tooltip, setTooltip] = useState<TooltipTarget | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!tooltip) return;
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-shop-offer="true"]')) {
+        setTooltip(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [Boolean(tooltip)]);
 
   const items = invData?.items ?? heroData.equippedItems;
   const offers = shopData?.offers ?? [];
@@ -118,21 +133,18 @@ export function ShopPage({ heroData }: ShopPageProps) {
   };
 
   const rightPanel = (
-    <div className="flex h-full min-h-0 flex-col gap-1.5 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/78 p-2.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-y-auto rounded-xl border-[2.5px] border-slate-950 bg-slate-950/78 p-2.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-sm">
       <div className="flex items-center justify-between border-b border-white/15 pb-1">
-        <span className="hq-title flex items-center gap-1.5 text-lg tracking-wide text-amber-300">
-          <ShoppingBag className="h-4 w-4 text-orange-400" />
+        <span className="hq-title flex items-center gap-1.5 text-[10px] text-amber-300 xl:whitespace-nowrap xl:text-base">
+          <UiIcon name="bag" className="h-6 w-6 xl:h-8 xl:w-8" />
           Lojinha da Dona Márcia
-        </span>
-        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-extrabold text-sky-300">
-          3×3
         </span>
       </div>
 
       {/* 3x3 Random Offers Grid */}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid shrink-0 auto-rows-[64px] grid-cols-3 gap-1.5 xl:min-h-0 xl:flex-1 xl:shrink xl:auto-rows-fr">
         {isLoading && (
-          <div className="col-span-3 py-8 text-center text-xs font-bold text-slate-300">
+          <div className="col-span-3 py-8 text-center text-xs xl:text-sm font-bold text-slate-300">
             Abrindo o balcão...
           </div>
         )}
@@ -140,12 +152,23 @@ export function ShopPage({ heroData }: ShopPageProps) {
           const tpl = offer.template;
           if (!tpl) return null;
           const isSelected = selectedOffer?.id === offer.id && !selectedOwned;
-          const isChurros = offer.priceChurros > 0;
+          const equippedInSlot = items.find(
+            (i) => i.isEquipped && i.template?.slot === tpl.slot,
+          );
+          const isUpgrade =
+            !offer.isPurchased &&
+            compareItemStats(
+              { template: tpl, bonusStats: offer.bonusStats },
+              equippedInSlot?.template
+                ? { template: equippedInSlot.template, bonusStats: equippedInSlot.bonusStats }
+                : null,
+            ).totalDelta > 0;
 
           return (
             <button
               key={offer.id}
               type="button"
+              data-shop-offer="true"
               disabled={offer.isPurchased}
               onMouseEnter={(e) => !offer.isPurchased && showOfferTooltip(offer, e.clientX, e.clientY)}
               onMouseMove={(e) => !offer.isPurchased && showOfferTooltip(offer, e.clientX, e.clientY)}
@@ -157,38 +180,28 @@ export function ShopPage({ heroData }: ShopPageProps) {
                 const rect = e.currentTarget.getBoundingClientRect();
                 showOfferTooltip(offer, rect.left - 245, rect.top);
               }}
-              className={`relative flex aspect-square cursor-pointer flex-col items-center justify-between rounded-lg border-2 p-1 text-center transition-all ${
+              className={`relative flex min-h-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border-2 text-center transition-all ${
                 offer.isPurchased
                   ? 'cursor-not-allowed border-slate-700 bg-slate-900/60 opacity-40'
                   : RARITY_BORDER_CLASS[tpl.rarity]
-              } ${isSelected && !offer.isPurchased ? 'scale-[1.03] ring-2 ring-yellow-300' : ''}`}
+              } ${isSelected && !offer.isPurchased ? 'scale-[1.04] ring-2 ring-yellow-300' : !offer.isPurchased ? 'hover:scale-[1.03]' : ''}`}
             >
-              <ItemSlotIcon slot={tpl.slot} className="h-5 w-5 text-white" />
-              <span className="line-clamp-2 text-[8px] font-extrabold leading-tight text-slate-100">
-                {tpl.name}
+              {isUpgrade && (
+                <UpgradeArrowBadge className="absolute left-1 top-1 z-10 h-4 w-4 xl:h-6 xl:w-6" />
+              )}
+              <span className="flex min-h-0 w-full flex-1 items-center justify-center p-1">
+                <ItemArtwork
+                  assetKey={tpl.assetKey}
+                  slot={tpl.slot}
+                  className="h-full w-full max-w-24 drop-shadow-[1px_1px_0_#0b0f19]"
+                />
               </span>
               {offer.isPurchased ? (
-                <span className="rounded bg-slate-700 px-1 py-0.5 text-[7px] font-black uppercase text-slate-300">
+                <span className="w-full shrink-0 bg-slate-800 py-0.5 text-[10px] font-extrabold text-slate-200 xl:py-1 xl:text-sm">
                   Vendido
                 </span>
               ) : (
-                <span
-                  className={`flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-black ${
-                    isChurros ? 'bg-pink-400 text-slate-950' : 'bg-yellow-300 text-slate-950'
-                  }`}
-                >
-                  {isChurros ? (
-                    <>
-                      <Cookie className="h-2.5 w-2.5" />
-                      {offer.priceChurros}
-                    </>
-                  ) : (
-                    <>
-                      <Coins className="h-2.5 w-2.5" />
-                      {offer.pricePilas}
-                    </>
-                  )}
-                </span>
+                <OfferPrice offer={offer} />
               )}
             </button>
           );
@@ -199,10 +212,10 @@ export function ShopPage({ heroData }: ShopPageProps) {
       {selectedOwned?.template ? (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-400/50 bg-amber-950/60 p-2">
           <div className="min-w-0">
-            <div className="truncate text-[10px] font-extrabold text-amber-200">
+            <div className="truncate text-[10px] xl:text-[13px] font-extrabold text-amber-200">
               {selectedOwned.template.name}
             </div>
-            <div className="text-[9px] font-bold text-slate-200">
+            <div className="text-[9px] xl:text-xs font-bold text-slate-200">
               Revenda: <span className="text-yellow-300">{selectedOwned.sellPricePilas} Pilas</span>
             </div>
           </div>
@@ -210,7 +223,7 @@ export function ShopPage({ heroData }: ShopPageProps) {
             type="button"
             disabled={selectedOwned.isEquipped || sellItem.isPending}
             onClick={() => handleSell(selectedOwned)}
-            className="hq-button shrink-0 cursor-pointer bg-amber-500 px-2.5 py-1 text-[10px] text-slate-950 disabled:opacity-50"
+            className="hq-button shrink-0 cursor-pointer bg-amber-500 px-2.5 py-1 text-[10px] xl:text-[13px] text-slate-950 disabled:opacity-50"
           >
             {selectedOwned.isEquipped ? 'Equipado' : 'Vender'}
           </button>
@@ -220,13 +233,13 @@ export function ShopPage({ heroData }: ShopPageProps) {
         !selectedOffer.isPurchased && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-white/20 bg-slate-900/85 p-2">
             <div className="min-w-0">
-              <div className="truncate text-[11px] font-extrabold text-yellow-300">
+              <div className="truncate text-[11px] xl:text-sm font-extrabold text-yellow-300">
                 {selectedOffer.template.name}
               </div>
-              <div className="flex items-center gap-1 text-[9px] font-bold text-slate-300">
+              <div className="flex items-center gap-1 text-[9px] xl:text-xs font-bold text-slate-300">
                 <span>{EQUIPMENT_SLOT_LABELS_PT[selectedOffer.template.slot].split(' ')[0]}</span>
                 <span
-                  className={`rounded px-1 text-[8px] font-extrabold uppercase ${
+                  className={`rounded px-1 text-[8px] xl:text-[11px] font-extrabold uppercase ${
                     RARITY_BADGE_CLASS[selectedOffer.template.rarity]
                   }`}
                 >
@@ -238,34 +251,18 @@ export function ShopPage({ heroData }: ShopPageProps) {
               type="button"
               disabled={buyOffer.isPending}
               onClick={() => handleBuy(selectedOffer.id)}
-              className="hq-button shrink-0 cursor-pointer bg-emerald-500 px-3 py-1 text-[11px] text-white disabled:opacity-60"
+              className="hq-button flex shrink-0 cursor-pointer items-center gap-1.5 bg-emerald-700 px-3 py-1 text-[11px] xl:text-sm text-white disabled:opacity-60"
             >
               Comprar
+              <OfferPrice offer={selectedOffer} inline />
             </button>
           </div>
         )
       )}
 
-      {/* Cash Register Drop Target to Sell */}
-      <div
-        data-drop-sell="true"
-        className={`flex items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-2 py-1.5 text-center text-[10px] font-extrabold transition-all ${
-          draggingItem
-            ? 'animate-pulse border-yellow-300 bg-amber-500/35 text-yellow-200 ring-2 ring-yellow-300'
-            : 'border-amber-400/50 bg-slate-900/70 text-amber-200'
-        }`}
-      >
-        <Store className="h-4 w-4" />
-        {draggingItem
-          ? draggingItem.isEquipped
-            ? 'Desequipe na Mochila antes de vender'
-            : `Solte para vender (+${draggingItem.sellPricePilas} Pilas)`
-          : 'Caixa: arraste um item da mochila para vender (60–80%)'}
-      </div>
-
       {feedback && (
         <div
-          className={`rounded-md px-2 py-1 text-[10px] font-bold ${
+          className={`rounded-md px-2 py-1 text-[10px] xl:text-[13px] font-bold ${
             feedback.type === 'ok'
               ? 'bg-emerald-500/25 text-emerald-200'
               : 'bg-red-500/25 text-red-200'
@@ -275,17 +272,38 @@ export function ShopPage({ heroData }: ShopPageProps) {
         </div>
       )}
 
-      <button
-        type="button"
-        disabled={refreshShop.isPending}
-        onClick={handleRefresh}
-        className="hq-button mt-auto flex w-full cursor-pointer items-center justify-center gap-1.5 bg-gradient-to-b from-amber-400 to-orange-600 py-1.5 text-xs text-white disabled:opacity-60"
-      >
-        <RefreshCw className={`h-4 w-4 ${refreshShop.isPending ? 'animate-spin' : ''}`} />
-        {freeRefreshAvailable
-          ? 'Novas Ofertas! (GRÁTIS 1x/dia)'
-          : `Novas Ofertas! (${churrosCost} Churros)`}
-      </button>
+      <div className="mt-auto grid shrink-0 gap-1.5 xl:grid-cols-2">
+        {/* Cash Register Drop Target to Sell */}
+        <div
+          data-drop-sell="true"
+          className={`flex items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-1.5 py-1 text-center text-[10px] xl:text-[13px] font-extrabold transition-all ${
+            draggingItem
+              ? 'animate-pulse border-yellow-300 bg-amber-500/35 text-yellow-200 ring-2 ring-yellow-300'
+              : 'border-amber-400/50 bg-slate-900/70 text-amber-200'
+          }`}
+        >
+          <UiIcon name="store" />
+          {draggingItem
+            ? draggingItem.isEquipped
+              ? 'Desequipe na Mochila antes de vender'
+              : `Solte para vender (+${draggingItem.sellPricePilas} Pilas)`
+            : 'Vender: arraste aqui (60–80%)'}
+        </div>
+        <button
+          type="button"
+          disabled={refreshShop.isPending}
+          onClick={handleRefresh}
+          className="hq-button flex w-full cursor-pointer items-center justify-center gap-1.5 text-balance bg-orange-700 px-2 py-1.5 text-xs xl:text-sm text-white disabled:opacity-60"
+        >
+          <UiIcon
+            name="refresh"
+            className={`h-4 w-4 ${refreshShop.isPending ? 'animate-spin' : ''}`}
+          />
+          {freeRefreshAvailable
+            ? 'Novas ofertas (grátis 1x/dia)'
+            : `Novas ofertas (${churrosCost} Churros)`}
+        </button>
+      </div>
 
       <ItemTooltip target={tooltip} />
     </div>
@@ -305,5 +323,29 @@ export function ShopPage({ heroData }: ShopPageProps) {
       onDraggingChange={setDraggingItem}
       rightPanel={rightPanel}
     />
+  );
+}
+
+/** Preço da oferta com o ícone da moeda, legível sem abrir o tooltip. */
+function OfferPrice({ offer, inline = false }: { offer: ShopOffer; inline?: boolean }) {
+  const isChurros = offer.priceChurros > 0;
+  const price = isChurros ? offer.priceChurros : offer.pricePilas;
+  return (
+    <span
+      title={`Custa ${price} ${isChurros ? 'Churros' : 'Pilas'}`}
+      className={`flex shrink-0 items-center justify-center gap-0.5 xl:gap-1 ${
+        inline ? '' : 'w-full bg-slate-950/90'
+      }`}
+    >
+      <ResourcePixelIcon
+        kind={isChurros ? 'churros' : 'pilas'}
+        className="h-4 w-4 xl:h-6 xl:w-6"
+      />
+      <span
+        className={`hud-value text-xs xl:text-lg ${isChurros ? 'text-pink-200' : 'text-yellow-300'}`}
+      >
+        {price.toLocaleString('pt-BR')}
+      </span>
+    </span>
   );
 }

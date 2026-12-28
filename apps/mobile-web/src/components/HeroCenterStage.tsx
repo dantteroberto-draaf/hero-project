@@ -1,33 +1,35 @@
 import {
   EQUIPMENT_SLOT_LABELS_PT,
-  STAT_KEYS,
-  STAT_LABELS_PT,
+  HERO_POSE_CATALOG,
+  compareItemStats,
   type EquipmentSlot,
   type HeroInventoryItem,
-  type StatKey,
 } from '@hero/shared';
-import { Backpack, GripVertical, Sparkles } from 'lucide-react';
+import { UiIcon } from './UiIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useEquipItem, useSelectPose, useUnequipItem } from '../hooks/useGameData';
+import {
+  useEquipItem,
+  useSelectPose,
+  useUnequipItem,
+  useUpdateHeroAppearance,
+} from '../hooks/useGameData';
 import type { FullHeroPayload } from '../services/api';
 import { HeroCanvas, resolveVisualItems } from './HeroCanvas';
-import { ItemSlotIcon, RARITY_BORDER_CLASS } from './ItemGlyph';
+import { HeroStatsPanel } from './HeroStatsPanel';
+import {
+  ItemArtwork,
+  ItemSlotIcon,
+  RARITY_BORDER_CLASS,
+  UpgradeArrowBadge,
+} from './ItemGlyph';
 import { ItemTooltip, type TooltipTarget } from './ItemTooltip';
 
-const STAT_BAR_COLORS: Readonly<Record<StatKey, string>> = {
-  forca: 'bg-rose-500',
-  resistencia: 'bg-sky-500',
-  malandragem: 'bg-amber-400',
-  sorte: 'bg-emerald-400',
-};
+const POSE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  HERO_POSE_CATALOG.map((p) => [p.id, p.shortLabel]),
+);
 
-const POSE_LABELS: Readonly<Record<string, string>> = {
-  maos_na_cintura: 'Cintura',
-  bracos_cruzados: 'Cruzados',
-};
-
-const LEFT_SLOTS: readonly EquipmentSlot[] = ['cape', 'chest', 'legs'];
+const LEFT_SLOTS: readonly EquipmentSlot[] = ['cape', 'suit', 'belt'];
 const RIGHT_SLOTS: readonly EquipmentSlot[] = ['head', 'weapon', 'boots'];
 
 interface DragState {
@@ -64,6 +66,7 @@ export function HeroCenterStage({
   const selectPose = useSelectPose();
   const equipItem = useEquipItem();
   const unequipItem = useUnequipItem();
+  const updateAppearance = useUpdateHeroAppearance();
 
   const [tooltip, setTooltip] = useState<TooltipTarget | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
@@ -76,7 +79,19 @@ export function HeroCenterStage({
   const visualItems = resolveVisualItems(items);
   // Itens equipados ficam APENAS nos slots ao redor do herói, nunca na mochila!
   const backpackItems = items.filter((item) => !item.isEquipped);
-  const maxStatValue = Math.max(20, ...STAT_KEYS.map((k) => effectiveStats.stats[k]));
+
+  // Fecha tooltip ao tocar/clicar fora em telas mobile
+  useEffect(() => {
+    if (!tooltip) return;
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-item-tile="true"]')) {
+        setTooltip(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [Boolean(tooltip)]);
 
   useEffect(() => {
     if (!dragState) return;
@@ -119,6 +134,7 @@ export function HeroCenterStage({
 
       if (!current.active) {
         onSelectItem?.(current.item);
+        showItemTooltip(current.item, e.clientX, e.clientY, current.source === 'backpack');
         return;
       }
 
@@ -229,6 +245,7 @@ export function HeroCenterStage({
       <button
         key={slot}
         type="button"
+        data-item-tile="true"
         data-drop-slot={slot}
         onPointerDown={(e) => {
           if (!equipped || (e.button !== 0 && e.pointerType === 'mouse')) return;
@@ -255,7 +272,7 @@ export function HeroCenterStage({
           const rect = e.currentTarget.getBoundingClientRect();
           showItemTooltip(displayed, rect.right, rect.top, false);
         }}
-        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 ${
+        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 xl:h-[84px] xl:w-[84px] ${
           displayed?.template
             ? `${RARITY_BORDER_CLASS[displayed.template.rarity]} cursor-grab touch-none select-none active:cursor-grabbing`
             : 'border-white/30 bg-slate-900/45 hover:bg-slate-800/55'
@@ -267,17 +284,25 @@ export function HeroCenterStage({
             : ''
         }`}
       >
-        <ItemSlotIcon
-          slot={slot}
-          className={`h-6 w-6 ${
-            isValidDropTarget ? 'text-yellow-200' : displayed ? 'text-yellow-200' : 'text-white/45'
-          }`}
-        />
-        <span className="mt-0.5 max-w-full truncate px-1 text-[8px] font-extrabold uppercase text-white/90">
+        {displayed?.template ? (
+          <ItemArtwork
+            assetKey={displayed.template.assetKey}
+            slot={slot}
+            className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] xl:-mb-1 xl:h-16 xl:w-16"
+          />
+        ) : (
+          <ItemSlotIcon
+            slot={slot}
+            className={`h-8 w-8 xl:h-12 xl:w-12 ${
+              isValidDropTarget ? 'text-yellow-200' : 'text-white/45'
+            }`}
+          />
+        )}
+        <span className="mt-0.5 max-w-full truncate px-1 text-[8px] xl:text-[11px] font-extrabold uppercase text-white/90">
           {isValidDropTarget ? 'Solte!' : EQUIPMENT_SLOT_LABELS_PT[slot].split(' ')[0]}
         </span>
         {transmog && !isValidDropTarget && (
-          <Sparkles className="absolute right-1 top-1 h-3 w-3 text-purple-300" />
+          <UiIcon name="sparkle" className="absolute right-1 top-1 h-4 w-4 xl:h-6 xl:w-6" />
         )}
       </button>
     );
@@ -286,31 +311,17 @@ export function HeroCenterStage({
   const isUnequipTargetActive = Boolean(dragState?.active && dragState.source === 'slot');
 
   return (
-    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-16 pt-14">
+    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
       {/* LEFT COLUMN: Stats panel + Unequipped Backpack (also drop zone to unequip!) */}
       <aside className="col-span-3 flex min-h-0 flex-col gap-2">
-        <div className="rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 p-2.5 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-sm">
-          <div className="space-y-1.5">
-            {STAT_KEYS.map((key) => {
-              const total = effectiveStats.stats[key];
-              const pct = Math.min(100, Math.round((total / maxStatValue) * 100));
-              return (
-                <div key={key} className="space-y-0.5">
-                  <div className="flex items-center justify-between text-[10px] font-extrabold">
-                    <span className="text-slate-200">{STAT_LABELS_PT[key]}</span>
-                    <span className="font-mono text-yellow-300">{total}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full border border-slate-950 bg-slate-800">
-                    <div
-                      className={`h-full ${STAT_BAR_COLORS[key]} transition-all`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <HeroStatsPanel
+          stats={effectiveStats.stats}
+          combat={{
+            level: heroData.hero.level,
+            weaponDamage: effectiveStats.weaponDamage,
+            specialEffects: effectiveStats.specialEffects,
+          }}
+        />
 
         {/* Backpack Grid (ONLY unequipped items + drop zone to unequip!) */}
         <div
@@ -324,25 +335,36 @@ export function HeroCenterStage({
           }`}
         >
           <div className="mb-1 flex items-center justify-between px-0.5">
-            <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase text-amber-300">
-              <Backpack className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1 text-[10px] xl:text-[13px] font-extrabold uppercase text-amber-300">
+              <UiIcon name="backpack" />
               Mochila ({backpackItems.length})
             </span>
-            <span className="text-[8px] font-bold text-slate-300">
+            <span className="text-[8px] xl:text-[11px] font-bold text-slate-300">
               {isUnequipTargetActive ? 'Solte aqui!' : 'Arraste p/ equipar'}
             </span>
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto pr-0.5">
+          <div className="grid min-h-0 flex-1 grid-cols-3 content-start gap-1.5 overflow-y-auto pr-0.5">
             {backpackItems.map((item) => {
               const tpl = item.template;
               if (!tpl) return null;
               const isSelected = item.id === selectedItemId;
               const isBeingDragged = dragState?.active && dragState.item.id === item.id;
+              const equippedInSlot = items.find(
+                (i) => i.isEquipped && i.template?.slot === tpl.slot,
+              );
+              const isUpgrade =
+                compareItemStats(
+                  { template: tpl, bonusStats: item.bonusStats },
+                  equippedInSlot?.template
+                    ? { template: equippedInSlot.template, bonusStats: equippedInSlot.bonusStats }
+                    : null,
+                ).totalDelta > 0;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  data-item-tile="true"
                   onPointerDown={(e) => {
                     if (e.button !== 0 && e.pointerType === 'mouse') return;
                     setDragState({
@@ -358,25 +380,28 @@ export function HeroCenterStage({
                   onMouseEnter={(e) => showItemTooltip(item, e.clientX, e.clientY, true)}
                   onMouseMove={(e) => showItemTooltip(item, e.clientX, e.clientY, true)}
                   onMouseLeave={() => setTooltip(null)}
-                  className={`relative flex aspect-square cursor-grab touch-none select-none flex-col items-center justify-center rounded-lg border-2 p-1 text-center transition-all active:cursor-grabbing ${
+                  className={`relative flex aspect-square cursor-grab touch-none select-none items-center justify-center rounded-lg border-2 p-1 text-center transition-all active:cursor-grabbing ${
                     RARITY_BORDER_CLASS[tpl.rarity]
                   } ${isSelected ? 'ring-2 ring-yellow-300' : ''} ${
-                    isBeingDragged ? 'opacity-35 scale-95' : 'hover:scale-[1.03]'
+                    isBeingDragged ? 'opacity-35 scale-95' : 'hover:scale-[1.04]'
                   }`}
                 >
-                  <GripVertical className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white/35" />
-                  <ItemSlotIcon slot={tpl.slot} className="h-5 w-5 text-white" />
-                  <span className="mt-0.5 line-clamp-2 text-[8px] font-bold leading-tight text-slate-100">
-                    {tpl.name}
-                  </span>
+                  {isUpgrade && (
+                    <UpgradeArrowBadge className="absolute left-0.5 top-0.5 z-10 h-3.5 w-3.5 xl:h-5 xl:w-5" />
+                  )}
+                  <ItemArtwork
+                    assetKey={tpl.assetKey}
+                    slot={tpl.slot}
+                    className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] sm:h-12 sm:w-12 xl:h-[72px] xl:w-[72px]"
+                  />
                   {item.isTransmog && (
-                    <Sparkles className="absolute right-0.5 top-0.5 h-3 w-3 text-purple-300" />
+                    <UiIcon name="sparkle" className="absolute right-0.5 top-0.5 h-4 w-4 xl:h-6 xl:w-6" />
                   )}
                 </button>
               );
             })}
             {backpackItems.length === 0 && (
-              <div className="col-span-2 py-4 text-center text-[10px] font-bold text-slate-400">
+              <div className="col-span-3 py-4 text-center text-[10px] xl:text-[13px] font-bold text-slate-400">
                 {isUnequipTargetActive
                   ? 'Solte aqui para guardar o item!'
                   : 'Mochila vazia (arraste um item equipado para guardar)'}
@@ -387,44 +412,73 @@ export function HeroCenterStage({
       </aside>
 
       {/* CENTER STAGE */}
-      <section className="col-span-5 flex flex-col items-center justify-center">
-        <div className="flex w-full items-center justify-center gap-2 sm:gap-4">
-          <div className="flex flex-col gap-2.5">{LEFT_SLOTS.map(renderSlotTile)}</div>
+      <section className="relative col-span-5 flex h-full min-h-0 flex-col items-center justify-end">
+        {/* Seletor de pose discreto no topo para deixar os pés livres no chão da cena */}
+        <div className="z-20 mb-auto mt-1 flex max-w-full flex-wrap justify-center gap-1 rounded-full border-2 border-slate-950 bg-slate-950/72 p-1 backdrop-blur-sm">
+          {unlockedPoseIds.map((poseId) => (
+            <button
+              key={poseId}
+              type="button"
+              disabled={selectPose.isPending}
+              onClick={() => selectPose.mutate(poseId)}
+              className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[9px] xl:text-xs font-extrabold transition-colors ${
+                hero.activePoseId === poseId
+                  ? 'bg-yellow-400 text-slate-950'
+                  : 'text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              {POSE_LABELS[poseId] ?? poseId}
+            </button>
+          ))}
+          {visualItems.some((item) => item.template?.slot === 'weapon') && (
+            <button
+              type="button"
+              disabled={updateAppearance.isPending}
+              onClick={() =>
+                updateAppearance.mutate({
+                  avatarConfig: {
+                    ...hero.avatarConfig,
+                    showWeapon: hero.avatarConfig.showWeapon === false,
+                  },
+                })
+              }
+              title="Alternar pose com ou sem arma"
+              className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[9px] xl:text-xs font-extrabold transition-colors ${
+                hero.avatarConfig.showWeapon !== false
+                  ? 'bg-emerald-400 text-slate-950'
+                  : 'bg-slate-700 text-slate-200'
+              }`}
+            >
+              <UiIcon name="sword" />
+              {hero.avatarConfig.showWeapon !== false ? 'Arma ON' : 'Arma OFF'}
+            </button>
+          )}
+        </div>
 
-          <div className="flex flex-col items-center">
+        <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-1 pb-0.5 sm:gap-2">
+          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+            {LEFT_SLOTS.map(renderSlotTile)}
+          </div>
+
+          <div className="flex h-full min-h-0 flex-1 items-end justify-center">
             <HeroCanvas
               poseId={hero.activePoseId}
               avatarConfig={hero.avatarConfig}
               visualItems={visualItems}
-              className="h-60 w-48 sm:h-72 sm:w-56"
+              className="h-[96%] max-h-[540px] min-h-[300px] w-auto max-w-full shrink-0"
             />
-            <div className="mt-1 flex gap-1.5 rounded-full border-2 border-slate-950 bg-slate-950/70 p-1 backdrop-blur-sm">
-              {unlockedPoseIds.map((poseId) => (
-                <button
-                  key={poseId}
-                  type="button"
-                  disabled={selectPose.isPending}
-                  onClick={() => selectPose.mutate(poseId)}
-                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[9px] font-extrabold transition-colors ${
-                    hero.activePoseId === poseId
-                      ? 'bg-yellow-400 text-slate-950'
-                      : 'text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  {POSE_LABELS[poseId] ?? poseId}
-                </button>
-              ))}
-            </div>
           </div>
 
-          <div className="flex flex-col gap-2.5">{RIGHT_SLOTS.map(renderSlotTile)}</div>
+          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+            {RIGHT_SLOTS.map(renderSlotTile)}
+          </div>
         </div>
       </section>
 
       {/* RIGHT COLUMN */}
       <aside className="col-span-4 flex min-h-0 flex-col">
         {hoveredSellZone && dragState?.active && dragState.source === 'backpack' && (
-          <div className="mb-1 rounded-lg border-2 border-amber-300 bg-amber-950/90 px-2 py-1 text-center text-[10px] font-extrabold text-amber-200">
+          <div className="mb-1 rounded-lg border-2 border-amber-300 bg-amber-950/90 px-2 py-1 text-center text-[10px] xl:text-[13px] font-extrabold text-amber-200">
             Solte no Caixa para vender por {dragState.item.sellPricePilas} Pilas!
           </div>
         )}
@@ -438,13 +492,17 @@ export function HeroCenterStage({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className={`pointer-events-none fixed z-[110] flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border-2 shadow-2xl ${
+            className={`pointer-events-none fixed z-[110] flex h-14 w-14 xl:h-20 xl:w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border-2 shadow-2xl ${
               RARITY_BORDER_CLASS[dragState.item.template.rarity]
             }`}
             style={{ left: dragState.x, top: dragState.y }}
           >
-            <ItemSlotIcon slot={dragState.item.template.slot} className="h-6 w-6 text-yellow-200" />
-            <span className="max-w-full truncate px-1 text-[7px] font-extrabold text-white">
+            <ItemArtwork
+              assetKey={dragState.item.template.assetKey}
+              slot={dragState.item.template.slot}
+              className="h-9 w-9 xl:h-16 xl:w-16 drop-shadow-[1px_1px_0_#0b0f19]"
+            />
+            <span className="max-w-full truncate px-1 text-[7px] xl:text-[10px] font-extrabold text-white">
               {EQUIPMENT_SLOT_LABELS_PT[dragState.item.template.slot].split(' ')[0]}
             </span>
           </div>,

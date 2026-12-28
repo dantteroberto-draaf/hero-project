@@ -1,5 +1,9 @@
+import type { CombatLog } from '@hero/shared';
 import { useState } from 'react';
 import { BottomNavDock, type NavTab } from './components/BottomNavDock';
+import { CombatViewer } from './components/CombatViewer';
+import { DailyPatrolModal } from './components/DailyPatrolModal';
+import { InboxModal } from './components/InboxModal';
 import { LandscapeGameFrame } from './components/LandscapeGameFrame';
 import { SceneBackdrop } from './components/SceneBackdrop';
 import { TopHudBar } from './components/TopHudBar';
@@ -14,6 +18,7 @@ import { HeroProfilePage } from './pages/HeroProfilePage';
 import { MissionsPage } from './pages/MissionsPage';
 import { RankingPage } from './pages/RankingPage';
 import { ShopPage } from './pages/ShopPage';
+import { TeamPage } from './pages/TeamPage';
 import { TrainingPage } from './pages/TrainingPage';
 import { ApiError } from './services/api';
 
@@ -22,6 +27,13 @@ export function App() {
   const heroQuery = useHero();
   const [activeTab, setActiveTab] = useState<NavTab>('hero');
   const [visitedHeroId, setVisitedHeroId] = useState<string | null>(null);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [patrolOpen, setPatrolOpen] = useState(false);
+  const [globalCombatViewer, setGlobalCombatViewer] = useState<{
+    combatLog: CombatLog;
+    title: string;
+    badges: string[];
+  } | null>(null);
 
   const handleSelectTab = (tab: NavTab) => {
     setVisitedHeroId(null);
@@ -62,19 +74,19 @@ export function App() {
         <div className="hq-halftone flex h-full w-full items-center justify-center p-6">
           <div className="hq-card max-w-md space-y-3 bg-red-100 p-6 text-center">
             <h2 className="hq-title text-3xl text-red-700">Ops! Erro ao carregar herói</h2>
-            <p className="text-xs font-bold text-slate-800">{heroQuery.error.message}</p>
+            <p className="text-xs xl:text-sm font-bold text-slate-800">{heroQuery.error.message}</p>
             <div className="flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => void heroQuery.refetch()}
-                className="hq-button cursor-pointer bg-blue-600 px-4 py-1.5 text-xs text-white"
+                className="hq-button cursor-pointer bg-blue-600 px-4 py-1.5 text-xs xl:text-sm text-white"
               >
                 Tentar novamente
               </button>
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="hq-button cursor-pointer bg-slate-900 px-4 py-1.5 text-xs text-white"
+                className="hq-button cursor-pointer bg-slate-900 px-4 py-1.5 text-xs xl:text-sm text-white"
               >
                 Voltar ao Login
               </button>
@@ -118,6 +130,13 @@ export function App() {
           return <TrainingPage heroData={heroData} />;
         case 'boosters':
           return <BoostersPage />;
+        case 'team':
+          return (
+            <TeamPage
+              heroData={heroData}
+              onOpenProfile={(heroId) => setVisitedHeroId(heroId)}
+            />
+          );
         case 'ranking':
           return (
             <RankingPage
@@ -134,8 +153,40 @@ export function App() {
       <div className="relative h-full w-full overflow-hidden">
         <SceneBackdrop tab={backdropTab} />
         <main className="relative z-10 h-full w-full overflow-hidden">{renderPage()}</main>
-        <TopHudBar heroData={heroData} />
+        <TopHudBar
+          heroData={heroData}
+          activeTab={backdropTab}
+          onOpenInbox={() => setInboxOpen(true)}
+          onOpenPatrol={() => setPatrolOpen(true)}
+        />
         <BottomNavDock activeTab={activeTab} onSelect={handleSelectTab} />
+
+        {inboxOpen && (
+          <InboxModal
+            playerHeroId={heroData.hero.id}
+            onClose={() => setInboxOpen(false)}
+            onOpenProfile={(heroId) => {
+              setInboxOpen(false);
+              setVisitedHeroId(heroId);
+            }}
+            onOpenCombatViewer={(viewer) => {
+              setInboxOpen(false);
+              setGlobalCombatViewer(viewer);
+            }}
+          />
+        )}
+
+        {patrolOpen && <DailyPatrolModal onClose={() => setPatrolOpen(false)} />}
+
+        {globalCombatViewer && (
+          <CombatViewer
+            combatLog={globalCombatViewer.combatLog}
+            playerHeroId={heroData.hero.id}
+            title={globalCombatViewer.title}
+            summaryBadges={globalCombatViewer.badges}
+            onClose={() => setGlobalCombatViewer(null)}
+          />
+        )}
       </div>
     );
   };

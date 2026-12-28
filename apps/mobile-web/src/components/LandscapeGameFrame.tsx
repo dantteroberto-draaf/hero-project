@@ -1,5 +1,5 @@
-import { RotateCcw } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { UiIcon } from './UiIcon';
 
 interface LandscapeGameFrameProps {
   children: ReactNode;
@@ -50,7 +50,7 @@ export function LandscapeGameFrame({ children }: LandscapeGameFrameProps) {
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center text-white">
           <div className="hq-card max-w-xs bg-[#fef3c7] p-6 text-slate-900">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-slate-900 bg-yellow-400">
-              <RotateCcw className="h-7 w-7 stroke-[2.5]" />
+              <UiIcon name="phone" className="h-8 w-8" />
             </div>
             <h2 className="hq-title mb-2 text-3xl text-slate-900">
               Gire o celular para a horizontal!

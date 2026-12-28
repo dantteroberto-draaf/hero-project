@@ -1,10 +1,41 @@
-import type { AvatarConfig, EquipmentSlot, HeroInventoryItem } from '@hero/shared';
+import type { AvatarConfig, EquipmentSlot, HeroGender, HeroInventoryItem } from '@hero/shared';
+import { useMemo, type Ref } from 'react';
+import { drawHairBack192, drawHairFront192, drawScalpShine192 } from '../assets/pixel/hairSprites';
+import {
+  drawFrontForearm192,
+  drawGripBehindWeapon192,
+  drawGripOverWeapon192,
+} from '../assets/pixel/handSprites';
+import {
+  HERO_PIXEL_HEIGHT,
+  HERO_PIXEL_WIDTH,
+  buildAvatarRamps,
+  drawBaseBody192,
+  drawCrossedArmsFront192,
+  drawFaceFeatures192,
+  drawPajamaShort192,
+  drawPajamaTank192,
+  getArmRadii,
+  isFlatWeapon,
+  isGripping,
+  resolveHeroSkeleton192,
+} from '../assets/pixel/heroPixelSprites';
+import { PIXEL_INK, PixelPainter, PixelSpriteSvg } from '../assets/pixel/pixelEngine';
+import { drawSuitSleeve192, drawWornSuit192 } from '../assets/pixel/suitSprites';
+import { drawWornBelt192 } from '../assets/pixel/beltSprites';
+import {
+  drawWornBoots192,
+  drawWornCape192,
+  drawWornHead192,
+  drawWornWeapon192,
+} from '../assets/pixel/wornItemPixelSprites';
 
 export interface HeroCanvasProps {
   poseId: string;
   avatarConfig: AvatarConfig;
   visualItems: readonly HeroInventoryItem[];
   className?: string;
+  svgRef?: Ref<SVGSVGElement>;
 }
 
 /**
@@ -37,281 +68,174 @@ function getSlotAssetKey(
   return found?.template?.assetKey ?? null;
 }
 
+function trimHairAbove(hair: PixelPainter, topY: number) {
+  for (let y = 0; y < topY; y += 1) {
+    for (let x = 0; x < hair.width; x += 1) hair.px(x, y, null);
+  }
+}
+
+// Presos nas laterais ou atrás, saem inteiros por fora do capacete
+const TIED_HAIR = new Set(['rabo_de_cavalo', 'maria_chiquinha']);
+
+/** Só o comprimento aparece sob o capacete, caindo dos ombros do casco em vez de um corte reto. */
+function tuckHairUnderHelmet(hair: PixelPainter, head: { x: number; y: number }, style: string) {
+  if (TIED_HAIR.has(style)) return;
+  for (let x = 0; x < hair.width; x += 1) {
+    const slope = Math.max(0, Math.abs(x - head.x) - 26) * 1.3;
+    for (let y = 0; y < head.y + 6 + slope; y += 1) hair.px(x, y, null);
+  }
+}
+
+/**
+ * Personagem Ultra-Hi-Bit Pixel Art 2.5D (192×256 — 2× mais resolução!):
+ * - 5 formatos de rosto, 6 olhos, 6 sobrancelhas, 6 bocas e 17 cabelos montados por mechas
+ * - Mãos e pés montados dedo a dedo; com arma, a palma vai atrás do cabo e os dedos por cima
+ */
 export function HeroCanvas({
   poseId,
   avatarConfig,
   visualItems,
   className = 'h-48 w-40',
+  svgRef,
 }: HeroCanvasProps) {
   const capeKey = getSlotAssetKey(visualItems, 'cape');
   const headKey = getSlotAssetKey(visualItems, 'head');
-  const chestKey = getSlotAssetKey(visualItems, 'chest');
+  const suitKey = getSlotAssetKey(visualItems, 'suit');
   const weaponKey = getSlotAssetKey(visualItems, 'weapon');
-  const legsKey = getSlotAssetKey(visualItems, 'legs');
+  const beltKey = getSlotAssetKey(visualItems, 'belt');
   const bootsKey = getSlotAssetKey(visualItems, 'boots');
 
-  const isCrossedArms = poseId === 'bracos_cruzados';
-  const primary = avatarConfig.suitPrimaryColor || '#2563eb';
-  const secondary = avatarConfig.suitSecondaryColor || '#facc15';
-  const skin = avatarConfig.skinTone || '#f1c27d';
-  const hair = avatarConfig.hairColor || '#1f2937';
+  const gender: HeroGender = avatarConfig.gender === 'feminino' ? 'feminino' : 'masculino';
+  const isHoldingWeapon = Boolean(weaponKey) && avatarConfig.showWeapon !== false;
+  const heldWeaponKey = isHoldingWeapon ? weaponKey : null;
+  const sk = resolveHeroSkeleton192(poseId, heldWeaponKey);
+
+  const runs = useMemo(() => {
+    const canvas = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
+    const ramps = buildAvatarRamps(avatarConfig);
+    const hideTopHair = Boolean(headKey?.includes('capacete'));
+    const armRadii = getArmRadii(gender);
+    // A tampa de panela assenta no topo da cabeça: nada de cabelo atravessando o metal
+    const hairTopY = headKey?.includes('panela') ? sk.head.y - 20 : 0;
+    const hideEyes = Boolean(headKey?.includes('juliet'));
+
+    // 1. Sombra 2.5D no chão
+    canvas.blendEllipse(sk.shadowCx, sk.shadowCy, sk.shadowRx, sk.shadowRy, 'rgba(20,16,32,0.44)');
+    canvas.blendEllipse(
+      sk.shadowCx,
+      sk.shadowCy,
+      sk.shadowRx - 10,
+      Math.max(3, sk.shadowRy - 2),
+      'rgba(20,16,32,0.34)',
+    );
+
+    // 2. Capa (atrás de tudo)
+    if (capeKey) {
+      drawWornCape192(canvas, sk, capeKey);
+    }
+
+    // 3. Cabelo traseiro
+    const hairBackBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
+    drawHairBack192(hairBackBuf, sk, avatarConfig.hairStyle, ramps.hair, ramps.short);
+    if (hideTopHair) tuckHairUnderHelmet(hairBackBuf, sk.head, avatarConfig.hairStyle);
+    else trimHairAbove(hairBackBuf, hairTopY);
+    hairBackBuf.outline(PIXEL_INK, 2);
+    hairBackBuf.compositeOnto(canvas);
+
+    // 4. Corpo contínuo volumétrico + cabeça + formato de rosto + feições 192×256
+    const bodyBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
+    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey));
+    bodyBuf.outline(PIXEL_INK, 2);
+    drawFaceFeatures192(bodyBuf, sk, avatarConfig, ramps.skin, hideEyes);
+    if (!headKey || hideEyes) drawScalpShine192(bodyBuf, sk, avatarConfig.hairStyle);
+    bodyBuf.compositeOnto(canvas);
+
+    // 5. Cabelo frontal (franja + coroa unificada)
+    if (!hideTopHair) {
+      const hairFrontBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
+      drawHairFront192(hairFrontBuf, sk, avatarConfig.hairStyle, ramps.hair, ramps.short);
+      trimHairAbove(hairFrontBuf, hairTopY);
+      hairFrontBuf.outline(PIXEL_INK, 2);
+      hairFrontBuf.compositeOnto(canvas);
+    }
+
+    // 6. Traje (peça única: tronco + pernas) ou o pijama de sempre
+    if (suitKey) {
+      drawWornSuit192(canvas, sk, gender, suitKey);
+    } else {
+      const shortBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
+      drawPajamaShort192(shortBuf, sk, gender, ramps.top, ramps.short);
+      shortBuf.outline(PIXEL_INK, 2);
+      shortBuf.compositeOnto(canvas);
+      drawPajamaTank192(canvas, sk, gender, ramps.top, ramps.short, ramps.skin);
+    }
+
+    // 7. Cinto: sempre por cima da roupa e por baixo dos braços
+    if (beltKey) {
+      drawWornBelt192(canvas, sk, gender, beltKey);
+    }
+
+    // 8. Braços que passam na frente da roupa
+    if (sk.crossedArms) {
+      drawCrossedArmsFront192(canvas, sk, gender, ramps.skin, (arm) => {
+        if (suitKey) drawSuitSleeve192(arm, sk.lShoulder, sk.lElbow, gender, suitKey);
+      });
+    } else {
+      for (const side of [-1, 1] as const) {
+        const isLeft = side === -1;
+        const gripping = isGripping(sk, side);
+        if (!gripping && !(isLeft ? sk.frontLeftHand : sk.frontRightHand)) continue;
+        drawFrontForearm192(
+          canvas,
+          isLeft ? sk.lElbow : sk.rElbow,
+          isLeft ? sk.lHand : sk.rHand,
+          gripping ? null : isLeft ? sk.leftHandPose : sk.rightHandPose,
+          side,
+          ramps.skin,
+          armRadii,
+        );
+      }
+    }
+
+    // 9. Botas / Sandálias
+    if (bootsKey) {
+      drawWornBoots192(canvas, sk, bootsKey);
+    }
+
+    // 10. Item de cabeça
+    if (headKey) {
+      drawWornHead192(canvas, sk, headKey);
+    }
+
+    // 11. Palma atrás do cabo, arma no meio, dedos e polegar por cima
+    if (heldWeaponKey) {
+      const flat = isFlatWeapon(heldWeaponKey);
+      drawGripBehindWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+      drawWornWeapon192(canvas, sk, heldWeaponKey);
+      drawGripOverWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+    }
+
+    return canvas.compileRuns();
+  }, [
+    avatarConfig,
+    capeKey,
+    headKey,
+    suitKey,
+    heldWeaponKey,
+    beltKey,
+    bootsKey,
+    gender,
+    sk,
+  ]);
 
   return (
-    <svg
-      viewBox="0 0 200 230"
-      className={`select-none drop-shadow-[4px_4px_0_rgba(17,24,39,0.9)] ${className}`}
-      aria-label={`Herói na pose ${isCrossedArms ? 'Braços Cruzados' : 'Mãos na Cintura'}`}
-    >
-      {/* Ground comic shadow */}
-      <ellipse cx="100" cy="214" rx="46" ry="8" fill="rgba(17,24,39,0.22)" />
-
-      {/* 1. CAPE LAYER */}
-      {capeKey && (
-        <g>
-          <path
-            d={
-              isCrossedArms
-                ? 'M68 78 L30 182 L100 162 L170 182 L132 78 Z'
-                : 'M64 78 L24 176 L100 158 L176 176 L136 78 Z'
-            }
-            fill={capeKey.includes('lona') ? '#1d4ed8' : '#dc2626'}
-            stroke="#111827"
-            strokeWidth="4"
-            strokeLinejoin="round"
-          />
-          {capeKey.includes('xadrez') && (
-            <g opacity="0.35">
-              <line x1="65" y1="90" x2="48" y2="168" stroke="#fff" strokeWidth="6" />
-              <line x1="100" y1="88" x2="100" y2="158" stroke="#fff" strokeWidth="6" />
-              <line x1="135" y1="90" x2="152" y2="168" stroke="#fff" strokeWidth="6" />
-            </g>
-          )}
-        </g>
-      )}
-
-      {/* 2. LEGS LAYER */}
-      <g>
-        <rect
-          x="74"
-          y="132"
-          width="22"
-          height="54"
-          rx="6"
-          fill={legsKey?.includes('tactel') ? '#0f766e' : primary}
-          stroke="#111827"
-          strokeWidth="4"
-        />
-        <rect
-          x="104"
-          y="132"
-          width="22"
-          height="54"
-          rx="6"
-          fill={legsKey?.includes('tactel') ? '#0f766e' : primary}
-          stroke="#111827"
-          strokeWidth="4"
-        />
-        {legsKey?.includes('tactel') && (
-          <>
-            <rect x="70" y="146" width="9" height="14" rx="2" fill="#14b8a6" stroke="#111827" strokeWidth="2.5" />
-            <rect x="121" y="146" width="9" height="14" rx="2" fill="#14b8a6" stroke="#111827" strokeWidth="2.5" />
-          </>
-        )}
-      </g>
-
-      {/* 3. BOOTS LAYER */}
-      <g>
-        {bootsKey?.includes('sandalia') ? (
-          <>
-            <rect x="73" y="176" width="24" height="26" rx="5" fill="#f8fafc" stroke="#111827" strokeWidth="3.5" />
-            <rect x="103" y="176" width="24" height="26" rx="5" fill="#f8fafc" stroke="#111827" strokeWidth="3.5" />
-            <rect x="70" y="196" width="30" height="10" rx="4" fill="#92400e" stroke="#111827" strokeWidth="3" />
-            <rect x="100" y="196" width="30" height="10" rx="4" fill="#92400e" stroke="#111827" strokeWidth="3" />
-          </>
-        ) : bootsKey?.includes('luzinha') ? (
-          <>
-            <rect x="71" y="176" width="26" height="28" rx="6" fill="#0ea5e9" stroke="#111827" strokeWidth="3.5" />
-            <rect x="103" y="176" width="26" height="28" rx="6" fill="#0ea5e9" stroke="#111827" strokeWidth="3.5" />
-            <circle cx="84" cy="197" r="4" fill="#facc15" stroke="#111827" strokeWidth="2" />
-            <circle cx="116" cy="197" r="4" fill="#f43f5e" stroke="#111827" strokeWidth="2" />
-          </>
-        ) : (
-          <>
-            <rect x="72" y="178" width="24" height="26" rx="6" fill={secondary} stroke="#111827" strokeWidth="4" />
-            <rect x="104" y="178" width="24" height="26" rx="6" fill={secondary} stroke="#111827" strokeWidth="4" />
-          </>
-        )}
-      </g>
-
-      {/* 4. CHEST / TORSO LAYER */}
-      <g>
-        <path
-          d="M66 78 Q100 66 134 78 L126 136 L74 136 Z"
-          fill={
-            chestKey?.includes('colete')
-              ? '#a3e635'
-              : chestKey?.includes('pote_sorvete')
-                ? '#f8fafc'
-                : chestKey?.includes('regata')
-                  ? '#ffffff'
-                  : primary
-          }
-          stroke="#111827"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-        {chestKey?.includes('colete') && (
-          <>
-            <rect x="70" y="102" width="60" height="8" fill="#e2e8f0" stroke="#111827" strokeWidth="2" />
-            <rect x="72" y="116" width="56" height="8" fill="#e2e8f0" stroke="#111827" strokeWidth="2" />
-          </>
-        )}
-        {/* Hero emblem */}
-        {!chestKey?.includes('colete') && (
-          <polygon
-            points="100,84 111,100 100,116 89,100"
-            fill={chestKey?.includes('regata') ? primary : secondary}
-            stroke="#111827"
-            strokeWidth="3"
-          />
-        )}
-        {/* Belt */}
-        <rect
-          x="72"
-          y="124"
-          width="56"
-          height="12"
-          rx="4"
-          fill={legsKey?.includes('fivela') ? '#eab308' : secondary}
-          stroke="#111827"
-          strokeWidth="3.5"
-        />
-        {legsKey?.includes('fivela') && (
-          <rect x="92" y="122" width="16" height="16" rx="3" fill="#fef08a" stroke="#111827" strokeWidth="3" />
-        )}
-      </g>
-
-      {/* 5. ARMS (pose-specific) */}
-      {isCrossedArms ? (
-        <g>
-          {/* Crossed arms across chest */}
-          <path d="M68 82 L60 112 L124 112" fill="none" stroke="#111827" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M68 82 L60 112 L124 112" fill="none" stroke={primary} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M132 82 L140 108 L76 108" fill="none" stroke="#111827" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M132 82 L140 108 L76 108" fill="none" stroke={primary} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-          {/* Hands */}
-          <circle cx="76" cy="108" r="6" fill={skin} stroke="#111827" strokeWidth="3" />
-          <circle cx="124" cy="112" r="6" fill={skin} stroke="#111827" strokeWidth="3" />
-        </g>
-      ) : (
-        <g>
-          {/* Hands on hips */}
-          <path d="M66 82 L42 108 L74 128" fill="none" stroke="#111827" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M66 82 L42 108 L74 128" fill="none" stroke={primary} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M134 82 L158 108 L126 128" fill="none" stroke="#111827" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M134 82 L158 108 L126 128" fill="none" stroke={primary} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="74" cy="128" r="6" fill={skin} stroke="#111827" strokeWidth="3" />
-          <circle cx="126" cy="128" r="6" fill={skin} stroke="#111827" strokeWidth="3" />
-        </g>
-      )}
-
-      {/* 6. WEAPON / HAND ACCESSORY */}
-      {weaponKey && (
-        <g transform={isCrossedArms ? 'translate(148, 86) rotate(22)' : 'translate(162, 100) rotate(28)'}>
-          {weaponKey.includes('chinelo') ? (
-            <>
-              <rect x="-8" y="-22" width="16" height="36" rx="8" fill="#38bdf8" stroke="#111827" strokeWidth="3" />
-              <path d="M-6 -6 Q0 -16 6 -6" fill="none" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
-            </>
-          ) : weaponKey.includes('vassoura') ? (
-            <>
-              <rect x="-3" y="-44" width="6" height="66" rx="3" fill="#b45309" stroke="#111827" strokeWidth="2.5" />
-              <polygon points="-11,20 11,20 15,38 -15,38" fill="#facc15" stroke="#111827" strokeWidth="3" />
-            </>
-          ) : (
-            <>
-              <rect x="-3" y="-42" width="6" height="58" rx="3" fill="#94a3b8" stroke="#111827" strokeWidth="2.5" />
-              <rect x="-18" y="14" width="36" height="10" rx="4" fill="#a855f7" stroke="#111827" strokeWidth="3" />
-            </>
-          )}
-        </g>
-      )}
-
-      {/* 7. HEAD & HAIR */}
-      <g>
-        <circle cx="100" cy="48" r="26" fill={skin} stroke="#111827" strokeWidth="4" />
-
-        {/* Hair styles */}
-        {avatarConfig.hairStyle === 'black_power' ? (
-          <circle cx="100" cy="30" r="22" fill={hair} stroke="#111827" strokeWidth="3.5" />
-        ) : avatarConfig.hairStyle === 'espetado' ? (
-          <path
-            d="M74 42 L78 20 L90 30 L100 14 L110 30 L122 20 L126 42 Z"
-            fill={hair}
-            stroke="#111827"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <path
-            d="M74 44 Q78 18 100 18 Q122 18 126 44 Q112 32 100 34 Q88 32 74 44 Z"
-            fill={hair}
-            stroke="#111827"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-        )}
-
-        {/* Headgear / Mask */}
-        {headKey?.includes('capacete') ? (
-          <path
-            d="M72 48 Q72 16 100 16 Q128 16 128 48 L120 48 Q112 36 100 36 Q88 36 80 48 Z"
-            fill="#ef4444"
-            stroke="#111827"
-            strokeWidth="3.5"
-          />
-        ) : headKey?.includes('juliet') ? (
-          <g>
-            <rect x="78" y="40" width="19" height="11" rx="3" fill="#06b6d4" stroke="#111827" strokeWidth="2.5" />
-            <rect x="103" y="40" width="19" height="11" rx="3" fill="#06b6d4" stroke="#111827" strokeWidth="2.5" />
-            <line x1="97" y1="45" x2="103" y2="45" stroke="#111827" strokeWidth="3" />
-          </g>
-        ) : headKey?.includes('panela') ? (
-          <g>
-            <path d="M72 34 L128 34 L125 18 L75 18 Z" fill="#94a3b8" stroke="#111827" strokeWidth="3.5" />
-            <rect x="94" y="10" width="12" height="8" rx="3" fill="#475569" stroke="#111827" strokeWidth="2.5" />
-            <path d="M75 44 Q100 36 125 44 L122 55 Q100 49 78 55 Z" fill="#dc2626" stroke="#111827" strokeWidth="2.5" />
-          </g>
-        ) : (
-          <path
-            d="M76 44 Q100 36 124 44 L121 55 Q100 49 79 55 Z"
-            fill={secondary}
-            stroke="#111827"
-            strokeWidth="2.5"
-          />
-        )}
-
-        {/* Eyes (hidden only behind juliet) */}
-        {!headKey?.includes('juliet') && (
-          <>
-            <circle cx="90" cy="47" r="3.2" fill="#fff" stroke="#111827" strokeWidth="1.6" />
-            <circle cx="110" cy="47" r="3.2" fill="#fff" stroke="#111827" strokeWidth="1.6" />
-          </>
-        )}
-
-        {/* Expression */}
-        {avatarConfig.faceStyle === 'serio' ? (
-          <line x1="92" y1="62" x2="108" y2="62" stroke="#111827" strokeWidth="3" strokeLinecap="round" />
-        ) : (
-          <path
-            d="M90 60 Q100 67 110 60"
-            fill="none"
-            stroke="#111827"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        )}
-      </g>
-    </svg>
+    <PixelSpriteSvg
+      svgRef={svgRef}
+      width={HERO_PIXEL_WIDTH}
+      height={HERO_PIXEL_HEIGHT}
+      runs={runs}
+      className={`hero-pixel-idle ${className}`}
+      ariaLabel={`Herói Ultra-Hi-Bit 2.5D na pose ${sk.label}${isHoldingWeapon ? ' com arma' : ''}`}
+    />
   );
 }

@@ -1,4 +1,4 @@
-import { LogIn, Sparkles, UserPlus, Zap } from 'lucide-react';
+import { UiIcon } from '../components/UiIcon';
 import { useState, type FormEvent } from 'react';
 import { HeroCanvas } from '../components/HeroCanvas';
 import { useApiHealth } from '../hooks/useApiHealth';
@@ -102,11 +102,11 @@ export function AuthGatePage() {
         {health?.devAuthMode && (
           <div className="hq-card-sm bg-yellow-100 p-4">
             <div className="mb-2 flex items-center gap-1.5">
-              <Zap className="h-5 w-5 fill-yellow-400 text-slate-900" />
+              <UiIcon name="zap" className="h-8 w-8" />
               <h2 className="hq-title text-2xl text-slate-900">Entrada Rápida (Modo Dev Local)</h2>
             </div>
             <p className="mb-3 text-xs font-semibold text-slate-700">
-              API em memória com 3 rivais prontos para duelo. Não precisa configurar Supabase agora!
+              Dados em memória, 3 rivais prontos para duelo e 9.999 Pilas e Churros para gastar. Reiniciar a API zera tudo.
             </p>
             <div className="flex gap-2">
               <input
@@ -121,7 +121,7 @@ export function AuthGatePage() {
                 onClick={() => signInDev(devHandle)}
                 className="hq-button flex cursor-pointer items-center gap-1.5 bg-emerald-500 px-4 py-2 text-xs text-white"
               >
-                <Sparkles className="h-4 w-4" />
+                <UiIcon name="sparkle" />
                 Entrar Agora
               </button>
             </div>
@@ -129,7 +129,7 @@ export function AuthGatePage() {
         )}
 
         {/* Supabase Auth form when configured */}
-        {isSupabaseClientConfigured ? (
+        {isSupabaseClientConfigured && !health?.devAuthMode ? (
           <form onSubmit={(e) => void handleSupabaseSubmit(e)} className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="hq-title text-2xl text-slate-900">
@@ -180,11 +180,11 @@ export function AuthGatePage() {
             >
               {authMode === 'login' ? (
                 <>
-                  <LogIn className="h-4 w-4" /> Entrar
+                  <UiIcon name="login" /> Entrar
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-4 w-4" /> Criar Conta
+                  <UiIcon name="userPlus" /> Criar Conta
                 </>
               )}
             </button>

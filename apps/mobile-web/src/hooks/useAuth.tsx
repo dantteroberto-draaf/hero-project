@@ -1,3 +1,4 @@
+import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -8,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useApiHealth } from './useApiHealth';
 import { isSupabaseClientConfigured, supabase } from '../services/supabase';
 
 const DEV_TOKEN_STORAGE_KEY = 'hero_project_dev_token';
@@ -36,53 +38,30 @@ function sanitizeDevHandle(raw: string): string {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [token, setToken] = useState<string | null>(() => {
+  // A API diz em que modo está; o login do outro modo fica guardado, mas não é usado
+  const { data: health, isFetched: isHealthChecked } = useApiHealth();
+  const [devToken, setDevToken] = useState<string | null>(() => {
     try {
       return localStorage.getItem(DEV_TOKEN_STORAGE_KEY);
     } catch {
       return null;
     }
   });
-  const [mode, setMode] = useState<'none' | 'dev' | 'supabase'>(() =>
-    token?.startsWith('dev:') ? 'dev' : 'none',
-  );
-  const [userLabel, setUserLabel] = useState<string | null>(() =>
-    token?.startsWith('dev:') ? token.slice(4) : null,
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(isSupabaseClientConfigured);
+  const [session, setSession] = useState<Session | null>(null);
+  const [isSessionPending, setIsSessionPending] = useState<boolean>(isSupabaseClientConfigured);
 
   useEffect(() => {
-    if (!isSupabaseClientConfigured || !supabase) {
-      setIsLoading(false);
-      return;
-    }
-
+    if (!supabase) return;
     let active = true;
 
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      if (data.session) {
-        setToken(data.session.access_token);
-        setMode('supabase');
-        setUserLabel(data.session.user.email ?? data.session.user.id);
-      }
-      setIsLoading(false);
+      setSession(data.session);
+      setIsSessionPending(false);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      if (session) {
-        setToken(session.access_token);
-        setMode('supabase');
-        setUserLabel(session.user.email ?? session.user.id);
-      } else {
-        const storedDev = localStorage.getItem(DEV_TOKEN_STORAGE_KEY);
-        if (!storedDev) {
-          setToken(null);
-          setMode('none');
-          setUserLabel(null);
-        }
-      }
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (active) setSession(next);
     });
 
     return () => {
@@ -91,21 +70,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const isDevApi = health?.devAuthMode === true;
+  const isSupabaseApi = health?.devAuthMode === false;
+  const token = isDevApi ? devToken : isSupabaseApi ? (session?.access_token ?? null) : null;
+  const mode: AuthContextValue['mode'] = !token ? 'none' : isDevApi ? 'dev' : 'supabase';
+  const userLabel = !token
+    ? null
+    : isDevApi
+      ? token.replace(/^dev:/, '')
+      : (session?.user.email ?? session?.user.id ?? null);
+  const isLoading = !isHealthChecked || (isSupabaseApi && isSessionPending);
+
+  /** Troca de conta: descarta os dados do jogo, mas mantém o modo da API já conhecido. */
+  const forgetGameData = useCallback(() => {
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'api-health' });
+  }, [queryClient]);
+
   const signInDev = useCallback(
     (handle = 'heroi_local') => {
       const slug = sanitizeDevHandle(handle);
-      const devToken = `dev:${slug}`;
+      const newToken = `dev:${slug}`;
       try {
-        localStorage.setItem(DEV_TOKEN_STORAGE_KEY, devToken);
+        localStorage.setItem(DEV_TOKEN_STORAGE_KEY, newToken);
       } catch {
         // ignora storage bloqueado
       }
-      queryClient.clear();
-      setToken(devToken);
-      setMode('dev');
-      setUserLabel(slug);
+      forgetGameData();
+      setDevToken(newToken);
     },
-    [queryClient],
+    [forgetGameData],
   );
 
   const signInWithEmail = useCallback(
@@ -115,9 +108,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
-      queryClient.clear();
+      forgetGameData();
     },
-    [queryClient],
+    [forgetGameData],
   );
 
   const signUpWithEmail = useCallback(
@@ -130,26 +123,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!data.session) {
         return 'Conta criada! Confirme seu e-mail para entrar.';
       }
-      queryClient.clear();
+      forgetGameData();
       return null;
     },
-    [queryClient],
+    [forgetGameData],
   );
 
   const signOut = useCallback(async () => {
-    try {
-      localStorage.removeItem(DEV_TOKEN_STORAGE_KEY);
-    } catch {
-      // ignora
-    }
     if (mode === 'supabase' && supabase) {
       await supabase.auth.signOut();
+    } else {
+      try {
+        localStorage.removeItem(DEV_TOKEN_STORAGE_KEY);
+      } catch {
+        // ignora storage bloqueado
+      }
+      setDevToken(null);
     }
-    queryClient.clear();
-    setToken(null);
-    setMode('none');
-    setUserLabel(null);
-  }, [mode, queryClient]);
+    forgetGameData();
+  }, [mode, forgetGameData]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

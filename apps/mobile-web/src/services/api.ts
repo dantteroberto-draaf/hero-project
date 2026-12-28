@@ -6,15 +6,30 @@ import type {
   BoosterType,
   CombatLog,
   CreateHeroInput,
+  DailyPatrolState,
+  DailyPatrolTaskType,
   DuelRecord,
   Hero,
   HeroBooster,
   HeroInventoryItem,
+  HeroMessage,
+  HeroPoseCatalogItem,
   HeroStats,
   MissionTemplate,
   Pose,
   ShopOffer,
   StatKey,
+  Team,
+  TeamBattle,
+  TeamBonuses,
+  TeamChatMessage,
+  TeamEmblemConfig,
+  TeamInvite,
+  TeamMember,
+  TeamRankingEntry,
+  TeamRole,
+  TeamUpgradeType,
+  UpdateHeroAppearanceInput,
 } from '@hero/shared';
 
 export interface ApiHealthResponse {
@@ -35,6 +50,8 @@ export interface ApiHealthResponse {
 export interface EffectiveStatsDto {
   stats: HeroStats;
   rawStatsBeforeBooster: HeroStats;
+  teamBaseStatBonus?: HeroStats;
+  teamSkillsBonusPercent?: number;
   weaponDamage: number;
   skillsMultiplier: number;
   specialEffects: string[];
@@ -50,6 +67,14 @@ export interface ActiveTrainingWithTimer extends ActiveTraining {
 
 export interface FullHeroPayload {
   hero: Hero;
+  team: {
+    id: string;
+    name: string;
+    honor: number;
+    role: TeamRole | null;
+    emblemConfig: TeamEmblemConfig;
+    bonuses: TeamBonuses;
+  } | null;
   xpToNextLevel: number;
   maxHp: number;
   effectiveStats: EffectiveStatsDto;
@@ -73,6 +98,12 @@ export interface FullHeroPayload {
   };
   activeBoosters: HeroBooster[];
   unlockedPoseIds: string[];
+  unreadMessagesCount: number;
+  patrolSummary: {
+    claimableCount: number;
+    streak: number;
+    bestStreak: number;
+  };
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
   activeMission: ActiveMissionWithTimer | null;
@@ -164,12 +195,20 @@ export interface PublicHeroProfileResponse {
     id: string;
     name: string;
     title: string;
+    bio: string;
     level: number;
     honor: number;
     activePoseId: string;
     avatarConfig: Hero['avatarConfig'];
     stats: HeroStats;
   };
+  team: {
+    id: string;
+    name: string;
+    honor: number;
+    role: TeamRole;
+    emblemConfig: TeamEmblemConfig;
+  } | null;
   rank: number | null;
   maxHp: number;
   effectiveStats: EffectiveStatsDto;
@@ -254,6 +293,51 @@ export interface RankingsResponse {
   myRank: number | null;
   limit: number;
   offset: number;
+}
+
+export interface TeamRankingsResponse {
+  teams: TeamRankingEntry[];
+  myTeamRank: number | null;
+  myTeamId: string | null;
+  limit: number;
+  offset: number;
+}
+
+export interface TeamUpgradeViewDto {
+  type: TeamUpgradeType;
+  label: string;
+  description: string;
+  unitLabel: string;
+  perLevel: number;
+  currentLevel: number;
+  nextLevel: number;
+  maxLevel: number;
+  currentBonusValue: number;
+  nextBonusValue: number;
+  costPilas: number;
+  costChurros: number;
+  isMaxed: boolean;
+}
+
+export interface TeamsDirectoryResponse {
+  teams: TeamRankingEntry[];
+  pendingInvites: TeamInvite[];
+  creationCostPilas: number;
+  myTeamId: string | null;
+}
+
+export interface MyTeamResponse {
+  team: Team | null;
+  bonuses: TeamBonuses | null;
+  myRole: TeamRole | null;
+  myJoinedAt: string | null;
+  myTeamRank: number | null;
+  members: TeamMember[];
+  pendingInvites: TeamInvite[];
+  messages: TeamChatMessage[];
+  battles: TeamBattle[];
+  upgrades: TeamUpgradeViewDto[];
+  myPendingInvites: TeamInvite[];
 }
 
 export class ApiError extends Error {
@@ -430,3 +514,198 @@ export const sellShopItem = (token: string, inventoryItemId: string) =>
 
 export const fetchHeroProfile = (token: string, heroId: string) =>
   apiFetch<PublicHeroProfileResponse>(`/heroes/${heroId}/profile`, { token });
+
+export const fetchTeamRankings = (token: string, limit = 50, offset = 0) =>
+  apiFetch<TeamRankingsResponse>(`/rankings/teams?limit=${limit}&offset=${offset}`, { token });
+
+export const fetchTeamsDirectory = (token: string) =>
+  apiFetch<TeamsDirectoryResponse>('/teams', { token });
+
+export const fetchMyTeam = (token: string) => apiFetch<MyTeamResponse>('/teams/my', { token });
+
+export const createTeam = (
+  token: string,
+  payload: {
+    name: string;
+    motto: string;
+    isOpen: boolean;
+    emblemConfig: TeamEmblemConfig;
+  },
+) => apiFetch<MyTeamResponse>('/teams', { token, method: 'POST', body: payload });
+
+export const joinTeam = (token: string, teamId: string) =>
+  apiFetch<MyTeamResponse>(`/teams/${teamId}/join`, { token, method: 'POST' });
+
+export const leaveTeam = (token: string) =>
+  apiFetch<{ left: boolean }>('/teams/leave', { token, method: 'POST' });
+
+export const updateTeamSettings = (
+  token: string,
+  payload: { motto?: string; isOpen?: boolean },
+) => apiFetch<MyTeamResponse>('/teams/my/settings', { token, method: 'PATCH', body: payload });
+
+export const inviteToTeam = (
+  token: string,
+  payload: { heroId?: string; heroName?: string },
+) => apiFetch<{ invite: TeamInvite }>('/teams/my/invites', { token, method: 'POST', body: payload });
+
+export const respondTeamInvite = (token: string, inviteId: string, accept: boolean) =>
+  apiFetch<{ accepted: boolean } & Partial<MyTeamResponse>>(
+    `/teams/invites/${inviteId}/respond`,
+    { token, method: 'POST', body: { accept } },
+  );
+
+export const changeTeamMemberRole = (token: string, heroId: string, role: TeamRole) =>
+  apiFetch<MyTeamResponse>(`/teams/my/members/${heroId}/role`, {
+    token,
+    method: 'POST',
+    body: { role },
+  });
+
+export const kickTeamMember = (token: string, heroId: string) =>
+  apiFetch<MyTeamResponse>(`/teams/my/members/${heroId}`, { token, method: 'DELETE' });
+
+export const donateToTeam = (token: string, payload: { pilas: number; churros: number }) =>
+  apiFetch<MyTeamResponse>('/teams/my/donate', { token, method: 'POST', body: payload });
+
+export const buyTeamUpgrade = (token: string, upgradeType: TeamUpgradeType) =>
+  apiFetch<MyTeamResponse>('/teams/my/upgrades', {
+    token,
+    method: 'POST',
+    body: { upgradeType },
+  });
+
+export const sendTeamChatMessage = (token: string, content: string) =>
+  apiFetch<{ message: TeamChatMessage }>('/teams/my/chat', {
+    token,
+    method: 'POST',
+    body: { content },
+  });
+
+export const scheduleTeamBattle = (
+  token: string,
+  defenderTeamId: string,
+  startsInMinutes = 10,
+) =>
+  apiFetch<{ battle: TeamBattle }>('/teams/battles/schedule', {
+    token,
+    method: 'POST',
+    body: { defenderTeamId, startsInMinutes },
+  });
+
+export const checkInTeamBattle = (token: string, battleId: string) =>
+  apiFetch<{ battle: TeamBattle }>(`/teams/battles/${battleId}/check-in`, {
+    token,
+    method: 'POST',
+  });
+
+export const cancelTeamBattleCheckIn = (token: string, battleId: string) =>
+  apiFetch<{ battle: TeamBattle }>(`/teams/battles/${battleId}/check-in`, {
+    token,
+    method: 'DELETE',
+  });
+
+export const resolveTeamBattle = (token: string, battleId: string) =>
+  apiFetch<{ battle: TeamBattle }>(`/teams/battles/${battleId}/resolve`, {
+    token,
+    method: 'POST',
+  });
+
+// --- Fase 2: Aparência, Poses, Patrulha do Dia e Correio ---
+
+export interface HeroPoseViewDto extends HeroPoseCatalogItem {
+  unlocked: boolean;
+  isActive: boolean;
+}
+
+export interface HeroPosesResponse {
+  activePoseId: string;
+  poses: HeroPoseViewDto[];
+}
+
+export interface InboxMessageDto extends HeroMessage {
+  canRevenge: boolean;
+}
+
+export interface InboxResponse {
+  messages: InboxMessageDto[];
+  unreadCount: number;
+  pendingTeamInvites: TeamInvite[];
+}
+
+export interface ClaimPatrolTaskResponse {
+  patrol: DailyPatrolState;
+  hero: Hero;
+  xpGained: number;
+  pilasGained: number;
+  levelsGained: number;
+}
+
+export interface ClaimPatrolBonusResponse {
+  patrol: DailyPatrolState;
+  hero: Hero;
+  xpGained: number;
+  pilasGained: number;
+  churrosGained: number;
+  levelsGained: number;
+  streak: number;
+}
+
+export const updateHeroAppearance = (token: string, payload: UpdateHeroAppearanceInput) =>
+  apiFetch<{ hero: Hero }>('/me/hero/appearance', {
+    token,
+    method: 'PATCH',
+    body: payload,
+  });
+
+export const fetchHeroPoses = (token: string) =>
+  apiFetch<HeroPosesResponse>('/hero/poses', { token });
+
+export const unlockHeroPose = (token: string, poseId: string, autoEquip = true) =>
+  apiFetch<{ hero: Hero; unlockedPoseIds: string[]; activePoseId: string }>(
+    '/hero/poses/unlock',
+    {
+      token,
+      method: 'POST',
+      body: { poseId, autoEquip },
+    },
+  );
+
+export const fetchPatrol = (token: string) =>
+  apiFetch<DailyPatrolState>('/patrol', { token });
+
+export const claimPatrolTask = (token: string, taskType: DailyPatrolTaskType) =>
+  apiFetch<ClaimPatrolTaskResponse>('/patrol/claim-task', {
+    token,
+    method: 'POST',
+    body: { taskType },
+  });
+
+export const claimPatrolBonus = (token: string) =>
+  apiFetch<ClaimPatrolBonusResponse>('/patrol/claim-bonus', {
+    token,
+    method: 'POST',
+  });
+
+export const fetchInbox = (token: string) => apiFetch<InboxResponse>('/inbox', { token });
+
+export const markInboxMessageRead = (token: string, messageId: string) =>
+  apiFetch<{ message: HeroMessage }>(`/inbox/${messageId}/read`, {
+    token,
+    method: 'POST',
+  });
+
+export const markAllInboxMessagesRead = (token: string) =>
+  apiFetch<{ ok: boolean }>('/inbox/read-all', {
+    token,
+    method: 'POST',
+  });
+
+export const deleteInboxMessage = (token: string, messageId: string) =>
+  apiFetch<{ deleted: boolean }>(`/inbox/${messageId}`, {
+    token,
+    method: 'DELETE',
+  });
+
+export const fetchDuelById = (token: string, duelId: string) =>
+  apiFetch<{ duel: DuelRecord }>(`/duels/${duelId}`, { token });

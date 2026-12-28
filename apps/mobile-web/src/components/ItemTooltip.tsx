@@ -6,9 +6,9 @@ import {
   type HeroInventoryItem,
   type ItemTemplate,
 } from '@hero/shared';
-import { Coins, Cookie, Sparkles } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { RARITY_BADGE_CLASS } from './ItemGlyph';
+import { ItemArtwork, RARITY_BADGE_CLASS } from './ItemGlyph';
+import { UiIcon } from './UiIcon';
 
 export interface TooltipTarget {
   template: ItemTemplate;
@@ -60,8 +60,12 @@ export function ItemTooltip({ target }: { target: TooltipTarget | null }) {
       comparison.candidate[key] > 0 || (showComparison && comparison.equipped[key] > 0),
   );
 
-  const tooltipWidth = 256;
-  const tooltipHeight = 165 + visibleRows.length * 16 + (effectInfo ? 54 : 0);
+  // Espelha o breakpoint xl do Tailwind, onde textos e ícones do tooltip crescem
+  const isLarge = window.innerWidth >= 1280;
+  const tooltipWidth = isLarge ? 320 : 256;
+  const tooltipHeight = isLarge
+    ? 225 + visibleRows.length * 24 + (showComparison ? 60 : 0) + (effectInfo ? 74 : 0)
+    : 165 + visibleRows.length * 16 + (showComparison ? 28 : 0) + (effectInfo ? 54 : 0);
   const left = Math.max(
     8,
     Math.min(window.innerWidth - tooltipWidth - 8, target.x + 14),
@@ -73,20 +77,29 @@ export function ItemTooltip({ target }: { target: TooltipTarget | null }) {
 
   return createPortal(
     <div
-      className="pointer-events-none fixed z-[100] w-[256px] rounded-xl border-[2.5px] border-slate-950 bg-slate-950/95 p-2.5 text-white shadow-[4px_4px_0_0_rgba(0,0,0,0.85)] backdrop-blur-md"
+      className="pointer-events-none fixed z-[100] w-[256px] xl:w-[320px] rounded-xl border-[2.5px] border-slate-950 bg-slate-950/95 p-2.5 text-white shadow-[4px_4px_0_0_rgba(0,0,0,0.85)] backdrop-blur-md"
       style={{ left, top }}
     >
-      <div className="flex items-start justify-between gap-1.5">
-        <div className="min-w-0">
-          <div className="text-xs font-extrabold leading-tight text-yellow-300">
-            {template.name}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-9 w-9 shrink-0 xl:h-16 xl:w-16 items-center justify-center rounded-lg border border-white/25 bg-slate-900">
+            <ItemArtwork
+              assetKey={template.assetKey}
+              slot={template.slot}
+              className="h-8 w-8 xl:h-16 xl:w-16"
+            />
           </div>
-          <div className="mt-0.5 text-[10px] font-bold text-slate-300">
-            {EQUIPMENT_SLOT_LABELS_PT[template.slot]}
+          <div className="min-w-0">
+            <div className="text-xs xl:text-sm font-extrabold leading-tight text-yellow-300">
+              {template.name}
+            </div>
+            <div className="mt-0.5 text-[10px] xl:text-[13px] font-bold text-slate-300">
+              {EQUIPMENT_SLOT_LABELS_PT[template.slot]}
+            </div>
           </div>
         </div>
         <span
-          className={`shrink-0 rounded px-1.5 py-0.5 text-[8px] font-black uppercase ${
+          className={`shrink-0 rounded px-1.5 py-0.5 text-[8px] xl:text-[11px] font-black uppercase ${
             RARITY_BADGE_CLASS[template.rarity]
           }`}
         >
@@ -95,25 +108,25 @@ export function ItemTooltip({ target }: { target: TooltipTarget | null }) {
       </div>
 
       {template.flavorText && (
-        <p className="mt-1.5 text-[10px] italic leading-snug text-slate-300">
+        <p className="mt-1.5 text-[10px] xl:text-[13px] italic leading-snug text-slate-300">
           "{template.flavorText}"
         </p>
       )}
 
       {/* Raw Attributes + Comparison Delta vs Equipped */}
       {visibleRows.length > 0 && (
-        <div className="mt-2 space-y-1 border-t border-white/15 pt-1.5 text-[10px] font-extrabold">
+        <div className="mt-2 space-y-1 border-t border-white/15 pt-1.5 text-[10px] xl:text-[13px] font-extrabold">
           {visibleRows.map(({ key, label, colorClass }) => {
             const value = comparison.candidate[key];
             const delta = comparison.delta[key];
             return (
               <div key={key} className="flex items-center justify-between gap-2">
                 <span className={colorClass}>{label}</span>
-                <span className="flex items-center gap-1.5 font-mono">
+                <span className="flex items-center gap-1.5 tabular-nums xl:text-base">
                   <span className="text-white">{value}</span>
                   {showComparison && (
                     <span
-                      className={`rounded px-1 text-[9px] font-black ${
+                      className={`rounded px-1 text-[9px] xl:text-xs font-black ${
                         delta > 0
                           ? 'bg-emerald-500/25 text-emerald-300'
                           : delta < 0
@@ -129,11 +142,31 @@ export function ItemTooltip({ target }: { target: TooltipTarget | null }) {
             );
           })}
           {showComparison && (
-            <div className="pt-0.5 text-[8px] font-bold text-slate-400">
-              {comparedTo
-                ? `Comparado com: ${comparedTo.template.name}`
-                : 'Slot vazio atualmente'}
-            </div>
+            <>
+              <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-white/15 pt-1.5 text-[10px] xl:text-[13px] font-extrabold">
+                <span className="text-slate-100">Total Geral</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[9px] xl:text-xs font-black ${
+                    comparison.totalDelta > 0
+                      ? 'bg-emerald-500/30 text-emerald-300'
+                      : comparison.totalDelta < 0
+                        ? 'bg-rose-500/30 text-rose-300'
+                        : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {comparison.totalDelta > 0
+                    ? `▲ +${comparison.totalDelta} pts`
+                    : comparison.totalDelta < 0
+                      ? `▼ ${comparison.totalDelta} pts`
+                      : '= 0 pts'}
+                </span>
+              </div>
+              <div className="pt-0.5 text-[8px] xl:text-[11px] font-bold text-slate-400">
+                {comparedTo
+                  ? `Comparado com: ${comparedTo.template.name}`
+                  : 'Slot vazio atualmente'}
+              </div>
+            </>
           )}
         </div>
       )}
@@ -141,36 +174,36 @@ export function ItemTooltip({ target }: { target: TooltipTarget | null }) {
       {/* Special Effect */}
       {effectInfo && (
         <div className="mt-1.5 rounded-lg border border-purple-400/60 bg-purple-950/75 px-2 py-1">
-          <div className="flex items-center gap-1 text-[9px] font-black uppercase text-purple-200">
-            <Sparkles className="h-3 w-3 text-purple-300" />
+          <div className="flex items-center gap-1 text-[9px] xl:text-xs font-black uppercase text-purple-200">
+            <UiIcon name="sparkle" />
             {effectInfo.name}
           </div>
-          <div className="text-[9px] leading-snug text-purple-100">{effectInfo.description}</div>
+          <div className="text-[9px] xl:text-xs leading-snug text-purple-100">{effectInfo.description}</div>
         </div>
       )}
 
       {/* Buy / Sell Price */}
       {(buyPricePilas || buyPriceChurros || sellPricePilas) && (
-        <div className="mt-2 flex items-center justify-between border-t border-white/15 pt-1.5 text-[10px] font-extrabold">
+        <div className="mt-2 flex items-center justify-between border-t border-white/15 pt-1.5 text-[10px] xl:text-[13px] font-extrabold">
           {buyPriceChurros && buyPriceChurros > 0 ? (
             <>
               <span className="text-slate-300">Preço:</span>
               <span className="flex items-center gap-1 text-pink-300">
-                <Cookie className="h-3 w-3" /> {buyPriceChurros} Churros
+                <UiIcon name="churro" /> {buyPriceChurros.toLocaleString('pt-BR')} Churros
               </span>
             </>
           ) : buyPricePilas && buyPricePilas > 0 ? (
             <>
               <span className="text-slate-300">Preço:</span>
               <span className="flex items-center gap-1 text-yellow-300">
-                <Coins className="h-3 w-3" /> {buyPricePilas} Pilas
+                <UiIcon name="coin" /> {buyPricePilas.toLocaleString('pt-BR')} Pilas
               </span>
             </>
           ) : (
             <>
               <span className="text-slate-300">Venda (D. Márcia):</span>
               <span className="flex items-center gap-1 text-amber-300">
-                <Coins className="h-3 w-3" /> {sellPricePilas} Pilas
+                <UiIcon name="coin" /> {sellPricePilas?.toLocaleString('pt-BR')} Pilas
               </span>
             </>
           )}

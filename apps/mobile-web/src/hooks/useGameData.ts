@@ -1,30 +1,68 @@
-import type { BoosterTier, BoosterType, CreateHeroInput, StatKey } from '@hero/shared';
+import type {
+  BoosterTier,
+  BoosterType,
+  CreateHeroInput,
+  DailyPatrolTaskType,
+  StatKey,
+  TeamEmblemConfig,
+  TeamRole,
+  TeamUpgradeType,
+  UpdateHeroAppearanceInput,
+} from '@hero/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   activateBooster,
   ApiError,
   attackDuel,
   buyShopOffer,
+  buyTeamUpgrade,
+  cancelTeamBattleCheckIn,
+  changeTeamMemberRole,
+  checkInTeamBattle,
   claimMission,
+  claimPatrolBonus,
+  claimPatrolTask,
   claimTraining,
   createHero,
+  createTeam,
+  deleteInboxMessage,
+  donateToTeam,
   equipInventoryItem,
   fetchBoosters,
   fetchDuelOpponents,
+  fetchHeroPoses,
   fetchHeroProfile,
+  fetchInbox,
   fetchInventory,
   fetchMeHero,
   fetchMissions,
+  fetchMyTeam,
+  fetchPatrol,
   fetchRankings,
   fetchShop,
+  fetchTeamRankings,
+  fetchTeamsDirectory,
+  inviteToTeam,
+  joinTeam,
+  kickTeamMember,
+  leaveTeam,
+  markAllInboxMessagesRead,
+  markInboxMessageRead,
   refillResource,
   refreshShop,
+  resolveTeamBattle,
+  respondTeamInvite,
+  scheduleTeamBattle,
   selectHeroPose,
   sellShopItem,
+  sendTeamChatMessage,
   setTransmogInventoryItem,
   startMission,
   startTraining,
   unequipInventoryItem,
+  unlockHeroPose,
+  updateHeroAppearance,
+  updateTeamSettings,
 } from '../services/api';
 import { useAuth } from './useAuth';
 
@@ -105,6 +143,34 @@ export function useHeroProfile(heroId: string | null) {
   });
 }
 
+export function useMyTeam() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['my-team', token],
+    queryFn: () => fetchMyTeam(token as string),
+    enabled: Boolean(token),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useTeamsDirectory() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['teams', token],
+    queryFn: () => fetchTeamsDirectory(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useTeamRankings() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['team-rankings', token],
+    queryFn: () => fetchTeamRankings(token as string),
+    enabled: Boolean(token),
+  });
+}
+
 function useInvalidateAll() {
   const queryClient = useQueryClient();
   return () => {
@@ -114,7 +180,13 @@ function useInvalidateAll() {
     void queryClient.invalidateQueries({ queryKey: ['boosters'] });
     void queryClient.invalidateQueries({ queryKey: ['duels'] });
     void queryClient.invalidateQueries({ queryKey: ['rankings'] });
+    void queryClient.invalidateQueries({ queryKey: ['team-rankings'] });
     void queryClient.invalidateQueries({ queryKey: ['shop'] });
+    void queryClient.invalidateQueries({ queryKey: ['teams'] });
+    void queryClient.invalidateQueries({ queryKey: ['my-team'] });
+    void queryClient.invalidateQueries({ queryKey: ['patrol'] });
+    void queryClient.invalidateQueries({ queryKey: ['inbox'] });
+    void queryClient.invalidateQueries({ queryKey: ['poses'] });
   };
 }
 
@@ -253,6 +325,250 @@ export function useSellShopItem() {
   const invalidateAll = useInvalidateAll();
   return useMutation({
     mutationFn: (inventoryItemId: string) => sellShopItem(token as string, inventoryItemId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useCreateTeam() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (payload: {
+      name: string;
+      motto: string;
+      isOpen: boolean;
+      emblemConfig: TeamEmblemConfig;
+    }) => createTeam(token as string, payload),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useJoinTeam() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (teamId: string) => joinTeam(token as string, teamId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useLeaveTeam() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: () => leaveTeam(token as string),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useUpdateTeamSettings() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (payload: { motto?: string; isOpen?: boolean }) =>
+      updateTeamSettings(token as string, payload),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useInviteToTeam() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (payload: { heroId?: string; heroName?: string }) =>
+      inviteToTeam(token as string, payload),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useRespondTeamInvite() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ inviteId, accept }: { inviteId: string; accept: boolean }) =>
+      respondTeamInvite(token as string, inviteId, accept),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useChangeTeamMemberRole() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ heroId, role }: { heroId: string; role: TeamRole }) =>
+      changeTeamMemberRole(token as string, heroId, role),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useKickTeamMember() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (heroId: string) => kickTeamMember(token as string, heroId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useDonateToTeam() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (payload: { pilas: number; churros: number }) =>
+      donateToTeam(token as string, payload),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useBuyTeamUpgrade() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (upgradeType: TeamUpgradeType) => buyTeamUpgrade(token as string, upgradeType),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useSendTeamChatMessage() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (content: string) => sendTeamChatMessage(token as string, content),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useScheduleTeamBattle() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({
+      defenderTeamId,
+      startsInMinutes = 10,
+    }: {
+      defenderTeamId: string;
+      startsInMinutes?: number;
+    }) => scheduleTeamBattle(token as string, defenderTeamId, startsInMinutes),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useCheckInTeamBattle() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (battleId: string) => checkInTeamBattle(token as string, battleId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useCancelTeamBattleCheckIn() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (battleId: string) => cancelTeamBattleCheckIn(token as string, battleId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useResolveTeamBattle() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (battleId: string) => resolveTeamBattle(token as string, battleId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function usePatrol() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['patrol', token],
+    queryFn: () => fetchPatrol(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useClaimPatrolTask() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (taskType: DailyPatrolTaskType) => claimPatrolTask(token as string, taskType),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useClaimPatrolBonus() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: () => claimPatrolBonus(token as string),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useInbox() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['inbox', token],
+    queryFn: () => fetchInbox(token as string),
+    enabled: Boolean(token),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useMarkMessageRead() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (messageId: string) => markInboxMessageRead(token as string, messageId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useMarkAllMessagesRead() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: () => markAllInboxMessagesRead(token as string),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useDeleteMessage() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (messageId: string) => deleteInboxMessage(token as string, messageId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useHeroPoses() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['poses', token],
+    queryFn: () => fetchHeroPoses(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useUnlockHeroPose() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ poseId, autoEquip = true }: { poseId: string; autoEquip?: boolean }) =>
+      unlockHeroPose(token as string, poseId, autoEquip),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useUpdateHeroAppearance() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (payload: UpdateHeroAppearanceInput) =>
+      updateHeroAppearance(token as string, payload),
     onSuccess: invalidateAll,
   });
 }

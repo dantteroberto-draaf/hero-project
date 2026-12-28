@@ -1,96 +1,154 @@
 import { MAX_COURAGE, MAX_ENERGY } from '@hero/shared';
-import { Coins, Cookie, Dumbbell, LogOut, Shield, Star, Zap } from 'lucide-react';
 import { useApiHealth } from '../hooks/useApiHealth';
 import { useAuth } from '../hooks/useAuth';
 import { formatSecondsMmSs } from '../hooks/useCountdown';
 import type { FullHeroPayload } from '../services/api';
+import type { NavTab } from './BottomNavDock';
+import { ResourcePixelIcon } from './ResourcePixelIcon';
+import { UiIcon } from './UiIcon';
 
 interface TopHudBarProps {
   heroData: FullHeroPayload;
+  activeTab: NavTab;
+  onOpenInbox: () => void;
+  onOpenPatrol: () => void;
 }
 
-export function TopHudBar({ heroData }: TopHudBarProps) {
+export function TopHudBar({ heroData, activeTab, onOpenInbox, onOpenPatrol }: TopHudBarProps) {
   const { data: health, isError } = useApiHealth();
   const { mode, signOut } = useAuth();
-  const { hero, xpToNextLevel, resources } = heroData;
+  const { hero, xpToNextLevel, resources, unreadMessagesCount, patrolSummary } = heroData;
   const xpPct = Math.min(100, Math.round((hero.xp / Math.max(1, xpToNextLevel)) * 100));
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 py-2">
-      {/* Left: Hero Star Level Badge + XP Arrow Bar */}
-      <div className="pointer-events-auto flex items-center gap-2 rounded-full border-[2.5px] border-slate-950 bg-slate-950/75 py-1 pl-1.5 pr-3 text-white shadow-[0_3px_10px_rgba(0,0,0,0.45)] backdrop-blur-sm">
-        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-slate-950 bg-yellow-400 text-slate-950">
-          <Star className="h-7 w-7 fill-yellow-300 text-amber-600" />
-          <span className="hq-title absolute text-sm leading-none text-slate-950">
-            {hero.level}
-          </span>
-        </div>
-        <div className="min-w-0 leading-tight">
-          <div className="hq-title truncate text-base tracking-wide text-yellow-300">
-            {hero.name}
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 py-1.5">
+      {/* Esquerda: nível + XP, correio e login diário */}
+      <div className="pointer-events-auto flex min-w-0 items-center gap-2 xl:gap-4">
+        <div className="hud-plate flex h-10 min-w-0 items-center gap-1.5 pl-0.5 pr-2 text-white xl:h-13 xl:gap-2.5 xl:pr-3">
+          <div className="relative -my-1 flex h-10 w-10 shrink-0 xl:h-15 xl:w-15 items-center justify-center">
+            <UiIcon name="hudStar" className="absolute inset-0 h-10 w-10 xl:h-15 xl:w-15" />
+            <span className="relative pt-1 text-sm font-extrabold leading-none tabular-nums text-[#4a2205] xl:pt-1.5 xl:text-xl">
+              {hero.level}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <div
-              className="h-2.5 w-24 overflow-hidden rounded-full border border-slate-950 bg-slate-800"
-              title={`XP: ${hero.xp}/${xpToNextLevel}`}
-            >
-              <div
-                className="h-full bg-gradient-to-r from-amber-300 to-yellow-400 transition-all"
-                style={{ width: `${xpPct}%` }}
-              />
+          <div className="min-w-0">
+            <div className="hq-title max-w-24 truncate text-[10px] leading-none text-yellow-300 xl:max-w-52 xl:text-base">
+              {hero.name}
             </div>
-            <span className="text-[9px] font-extrabold text-slate-200">{xpPct}%</span>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <div className="hud-xp-track w-16 xl:w-28" title={`XP: ${hero.xp}/${xpToNextLevel}`}>
+                <div className="hud-xp-fill" style={{ width: `${xpPct}%` }} />
+              </div>
+              <span className="hud-value hidden text-sm text-white xl:inline">{xpPct}%</span>
+            </div>
           </div>
         </div>
+
+        {/* Correio do Herói: o envelope abre quando chega carta nova */}
+        <button
+          type="button"
+          onClick={onOpenInbox}
+          title="Correio do Herói"
+          aria-label={
+            unreadMessagesCount > 0
+              ? `Correio do Herói, ${unreadMessagesCount} não lida(s)`
+              : 'Correio do Herói'
+          }
+          className="hud-sprite-button relative h-10 w-10 shrink-0 xl:h-15 xl:w-15"
+        >
+          <UiIcon
+            name={unreadMessagesCount > 0 ? 'hudMailNew' : 'hudMail'}
+            className="h-10 w-10 xl:h-15 xl:w-15"
+          />
+          {unreadMessagesCount > 0 && (
+            <span className="hud-count bg-red-600 text-white">
+              {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+            </span>
+          )}
+        </button>
+
+        {/* Patrulha do Dia: folhinha do login diário + ofensiva */}
+        <button
+          type="button"
+          onClick={onOpenPatrol}
+          title={`Patrulha do Dia (Ofensiva: ${patrolSummary.streak}d)`}
+          aria-label={`Patrulha do Dia, ofensiva de ${patrolSummary.streak} dia(s), ${patrolSummary.claimableCount} recompensa(s) para resgatar`}
+          className="hud-sprite-button flex h-10 shrink-0 items-center gap-2 xl:h-15 xl:gap-3"
+        >
+          <span className="relative h-10 w-10 xl:h-15 xl:w-15">
+            <UiIcon name="hudCalendar" className="h-10 w-10 xl:h-15 xl:w-15" />
+            {patrolSummary.claimableCount > 0 && (
+              <span className="hud-count hud-count-blink bg-yellow-400 text-slate-950">
+                {patrolSummary.claimableCount}
+              </span>
+            )}
+          </span>
+          {patrolSummary.streak > 0 && (
+            <span className="hud-plate flex h-7 items-center gap-0.5 pl-0.5 pr-1.5 xl:h-10 xl:gap-1 xl:pl-1 xl:pr-2.5">
+              <UiIcon name="flame" className="h-5 w-5 xl:h-8 xl:w-8" />
+              <span className="hud-value text-sm text-orange-300 xl:text-xl">
+                {patrolSummary.streak}
+              </span>
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Right: Floating Resource Counters + Logout */}
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <ResourcePill
-          icon={<Zap className="h-3.5 w-3.5 fill-yellow-300 text-slate-950" />}
-          label="Energia"
-          value={`${resources.energy.current}/${MAX_ENERGY}`}
-          hint={
-            resources.energy.current < MAX_ENERGY
-              ? `+1 em ${formatSecondsMmSs(resources.energy.nextPointInSeconds)}`
-              : 'Cheia'
-          }
-          bgClass="bg-amber-300 text-slate-950"
-        />
-        <ResourcePill
-          icon={<Shield className="h-3.5 w-3.5 fill-rose-300 text-slate-950" />}
-          label="Coragem"
-          value={`${resources.courage.current}/${MAX_COURAGE}`}
-          hint={
-            resources.courage.current < MAX_COURAGE
-              ? `+1 em ${formatSecondsMmSs(resources.courage.nextPointInSeconds)}`
-              : 'Cheia'
-          }
-          bgClass="bg-rose-300 text-slate-950"
-        />
-        <ResourcePill
-          icon={<Dumbbell className="h-3.5 w-3.5 text-sky-900" />}
-          label="Energia de Treino"
-          value={`${resources.trainingEnergy.current}/${resources.trainingEnergy.max}`}
-          hint="Renova às 00h BRT"
-          bgClass="bg-sky-300 text-slate-950"
-        />
-        <ResourcePill
-          icon={<Coins className="h-3.5 w-3.5 text-amber-700" />}
+      {/* Right: Contextual Pixel Art 2.5D Resource Counters (estilo Hero Zero!) + Logout */}
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2 xl:gap-4">
+        {activeTab === 'missions' && (
+          <ResourceBadge
+            kind="energy"
+            label="Energia"
+            value={`${resources.energy.current}/${MAX_ENERGY}`}
+            hint={
+              resources.energy.current < MAX_ENERGY
+                ? `+1 em ${formatSecondsMmSs(resources.energy.nextPointInSeconds)}`
+                : 'Cheia'
+            }
+          />
+        )}
+        {activeTab === 'duels' && (
+          <>
+            <ResourceBadge
+              kind="courage"
+              label="Coragem"
+              value={`${resources.courage.current}/${MAX_COURAGE}`}
+              hint={
+                resources.courage.current < MAX_COURAGE
+                  ? `+1 em ${formatSecondsMmSs(resources.courage.nextPointInSeconds)}`
+                  : 'Cheia'
+              }
+            />
+            <ResourceBadge
+              kind="honor"
+              label="Honra"
+              value={hero.honor.toLocaleString('pt-BR')}
+            />
+          </>
+        )}
+        {activeTab === 'training' && (
+          <ResourceBadge
+            kind="training"
+            label="Energia de Treino"
+            value={`${resources.trainingEnergy.current}/${resources.trainingEnergy.max}`}
+            hint="Renova às 00h BRT"
+          />
+        )}
+        <ResourceBadge
+          kind="pilas"
           label="Pilas"
-          value={String(hero.pilas)}
-          bgClass="bg-yellow-100 text-slate-950"
+          value={hero.pilas.toLocaleString('pt-BR')}
         />
-        <ResourcePill
-          icon={<Cookie className="h-3.5 w-3.5 text-orange-700" />}
+        <ResourceBadge
+          kind="churros"
           label="Churros"
-          value={String(hero.churros)}
-          bgClass="bg-pink-100 text-slate-950"
+          value={hero.churros.toLocaleString('pt-BR')}
         />
 
-        <div className="hidden items-center gap-1 rounded-full border-2 border-slate-950 bg-slate-950/80 px-2 py-1 text-[9px] font-extrabold text-white lg:flex">
+        <div className="hud-plate hidden h-7 items-center gap-1.5 px-2 text-xs font-extrabold text-white xl:flex">
           <span
-            className={`h-2 w-2 rounded-full ${isError ? 'bg-red-500' : 'bg-emerald-400'}`}
+            className={`h-2 w-2 ${isError ? 'bg-red-500' : 'bg-emerald-400'}`}
           />
           {isError
             ? 'OFF'
@@ -103,35 +161,34 @@ export function TopHudBar({ heroData }: TopHudBarProps) {
           type="button"
           onClick={() => void signOut()}
           title="Sair"
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-slate-950 bg-slate-900/90 text-white shadow-[2px_2px_0_0_#020617] hover:bg-red-600"
+          aria-label="Sair"
+          className="hud-sprite-button flex h-8 w-8 items-center justify-center xl:h-12 xl:w-12"
         >
-          <LogOut className="h-3.5 w-3.5" />
+          <UiIcon name="logout" className="h-8 w-8 xl:h-12 xl:w-12" />
         </button>
       </div>
     </header>
   );
 }
 
-function ResourcePill({
-  icon,
+function ResourceBadge({
+  kind,
   label,
   value,
   hint,
-  bgClass,
 }: {
-  icon: React.ReactNode;
+  kind: 'pilas' | 'churros' | 'honor' | 'energy' | 'courage' | 'training';
   label: string;
   value: string;
   hint?: string;
-  bgClass: string;
 }) {
   return (
     <div
       title={hint ? `${label} (${hint})` : label}
-      className={`flex items-center gap-1 rounded-full border-2 border-slate-950 px-2 py-0.5 text-[11px] font-extrabold shadow-[2px_2px_0_0_#020617] ${bgClass}`}
+      className="hud-plate flex h-8 items-center gap-0.5 pr-1.5 xl:h-10 xl:gap-1 xl:pr-3"
     >
-      {icon}
-      <span>{value}</span>
+      <ResourcePixelIcon kind={kind} className="h-7 w-7 shrink-0 xl:-my-1 xl:h-12 xl:w-12" />
+      <span className="hud-value text-sm text-[#fff3d1] xl:text-xl">{value}</span>
     </div>
   );
 }

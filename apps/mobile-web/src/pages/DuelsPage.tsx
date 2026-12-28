@@ -3,7 +3,7 @@ import {
   getDailyRefillCost,
   type CombatLog,
 } from '@hero/shared';
-import { Eye, Shield, Swords, UserRound } from 'lucide-react';
+import { UiIcon } from '../components/UiIcon';
 import { useRef, useState } from 'react';
 import { CombatViewer } from '../components/CombatViewer';
 import { HeroCanvas, resolveVisualItems } from '../components/HeroCanvas';
@@ -77,13 +77,13 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2 px-3 pb-16 pt-14">
+    <div className="flex h-full flex-col gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 px-3 py-2 text-white backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <Swords className="h-5 w-5 text-rose-400 stroke-[2.5]" />
+          <UiIcon name="swords" className="h-8 w-8" />
           <div>
             <h1 className="hq-title text-xl leading-none text-rose-300">Arena de Duelos PvP</h1>
-            <p className="text-[10px] font-bold text-slate-200">
+            <p className="text-[10px] xl:text-[13px] font-bold text-slate-200">
               Coragem: {courage}/{data?.maxCourage ?? 100} • Custo: {courageCost} • Recargas:{' '}
               {remainingRefills}/2 • Toque 2x no nome ou em <strong>Perfil</strong>.
             </p>
@@ -96,15 +96,15 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
             setErrorMsg(null);
             refillResource.mutate('courage', { onError: (e) => setErrorMsg(e.message) });
           }}
-          className="hq-button flex cursor-pointer items-center gap-1 bg-yellow-400 px-3 py-1 text-[11px] text-slate-950 disabled:opacity-50"
+          className="hq-button flex cursor-pointer items-center gap-1 bg-yellow-400 px-3 py-1 text-[11px] xl:text-sm text-slate-950 disabled:opacity-50"
         >
-          <Shield className="h-3.5 w-3.5" />
+          <UiIcon name="shield" />
           Recarregar Coragem ({refillCost} Pilas)
         </button>
       </div>
 
       {errorMsg && (
-        <div className="rounded-lg border-2 border-red-400 bg-red-950/90 px-3 py-1 text-xs font-bold text-red-100">
+        <div className="rounded-lg border-2 border-red-400 bg-red-950/90 px-3 py-1 text-xs xl:text-sm font-bold text-red-100">
           {errorMsg}
         </div>
       )}
@@ -114,7 +114,7 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
           <h2 className="hq-title mb-2 text-lg text-yellow-300">Oponentes</h2>
           <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
             {isLoading && (
-              <div className="py-4 text-center text-xs font-bold text-slate-300">
+              <div className="py-4 text-center text-xs xl:text-sm font-bold text-slate-300">
                 Buscando rivais...
               </div>
             )}
@@ -128,14 +128,14 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
                     onDoubleClick={() => onOpenProfile(opp.id)}
                     onPointerUp={(e) => handleNamePointerUp(opp.id, e.pointerType)}
                     title="Toque 2x para visitar a base do herói"
-                    className="cursor-pointer truncate text-xs font-extrabold text-white hover:text-yellow-300 hover:underline"
+                    className="cursor-pointer truncate text-xs xl:text-sm font-extrabold text-white hover:text-yellow-300 hover:underline"
                   >
                     {opp.name}{' '}
-                    <span className="rounded bg-yellow-400 px-1 text-[9px] text-slate-950">
+                    <span className="rounded bg-yellow-400 px-1 text-[9px] xl:text-xs text-slate-950">
                       Nv.{opp.level}
                     </span>
                   </div>
-                  <div className="truncate text-[10px] text-slate-300">{opp.honor} Honra</div>
+                  <div className="truncate text-[10px] xl:text-[13px] text-slate-300">{opp.honor} Honra</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
@@ -144,13 +144,13 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
                     title="Ver perfil"
                     className="hq-button cursor-pointer bg-sky-400 p-1 text-slate-950"
                   >
-                    <UserRound className="h-3.5 w-3.5" />
+                    <UiIcon name="user" />
                   </button>
                   <button
                     type="button"
                     disabled={courage < courageCost || attackDuel.isPending}
                     onClick={() => handleAttack(opp.id, false)}
-                    className="hq-button cursor-pointer bg-rose-500 px-2 py-1 text-[10px] text-white disabled:opacity-50"
+                    className="hq-button cursor-pointer bg-rose-500 px-2 py-1 text-[10px] xl:text-[13px] text-white disabled:opacity-50"
                   >
                     Desafiar!
                   </button>
@@ -160,12 +160,12 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
           </div>
         </section>
 
-        <div className="col-span-4 flex items-center justify-center">
+        <div className="col-span-4 flex h-full min-h-0 items-end justify-center pb-0.5">
           <HeroCanvas
             poseId={heroData.hero.activePoseId}
             avatarConfig={heroData.hero.avatarConfig}
             visualItems={visualItems}
-            className="h-60 w-48 sm:h-68 sm:w-52"
+            className="h-[96%] max-h-[470px] min-h-[290px] w-auto max-w-full shrink-0"
           />
         </div>
 
@@ -200,11 +200,11 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
                       onDoubleClick={() => onOpenProfile(rivalId)}
                       onPointerUp={(e) => handleNamePointerUp(rivalId, e.pointerType)}
                       title="Toque 2x para visitar a base do herói"
-                      className="cursor-pointer truncate text-[11px] font-extrabold hover:text-yellow-300 hover:underline"
+                      className="cursor-pointer truncate text-[11px] xl:text-sm font-extrabold hover:text-yellow-300 hover:underline"
                     >
                       {iWon ? 'Vitória' : 'Derrota'} vs {rivalName}
                     </div>
-                    <div className="text-[9px] text-slate-300">
+                    <div className="text-[9px] xl:text-xs text-slate-300">
                       {duel.combatLog.totalTurns} turnos
                     </div>
                   </div>
@@ -215,14 +215,14 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
                       title="Ver perfil"
                       className="hq-button cursor-pointer bg-sky-400 p-1 text-slate-950"
                     >
-                      <UserRound className="h-3 w-3" />
+                      <UiIcon name="user" />
                     </button>
                     {isDefenderLoss && (
                       <button
                         type="button"
                         disabled={courage < courageCost || attackDuel.isPending}
                         onClick={() => handleAttack(duel.attackerId, true)}
-                        className="hq-button cursor-pointer bg-purple-600 px-2 py-0.5 text-[9px] text-white disabled:opacity-50"
+                        className="hq-button cursor-pointer bg-purple-600 px-2 py-0.5 text-[9px] xl:text-xs text-white disabled:opacity-50"
                       >
                         Revanche
                       </button>
@@ -236,16 +236,16 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
                           badges: [],
                         })
                       }
-                      className="hq-button flex cursor-pointer items-center gap-0.5 bg-white px-2 py-0.5 text-[9px] text-slate-900"
+                      className="hq-button flex cursor-pointer items-center gap-0.5 bg-white px-2 py-0.5 text-[9px] xl:text-xs text-slate-900"
                     >
-                      <Eye className="h-3 w-3" /> Rever
+                      <UiIcon name="eye" /> Rever
                     </button>
                   </div>
                 </div>
               );
             })}
             {!isLoading && (data?.recentDuels.length ?? 0) === 0 && (
-              <div className="py-6 text-center text-xs font-bold text-slate-400">
+              <div className="py-6 text-center text-xs xl:text-sm font-bold text-slate-400">
                 Nenhum duelo ainda.
               </div>
             )}
