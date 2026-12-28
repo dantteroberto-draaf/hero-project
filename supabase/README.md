@@ -7,10 +7,12 @@ Esta pasta guarda as migrations versionadas do banco PostgreSQL no Supabase.
 - `migrations/002_seed_mvp.sql`: seed inicial idempotente (`ON CONFLICT ... DO UPDATE`) com:
   - 2 poses iniciais (`maos_na_cintura`, `bracos_cruzados`);
   - 1 região brasileira (*Subúrbio Tranquilo*) com 7 missões cômicas (4 de tempo + 3 de combate contra vilões folclóricos);
-  - 15 itens cômicos iniciais distribuídos pelos 6 slots de equipamento (`head`, `cape`, `chest`, `weapon`, `legs`, `boots`).
+  - 15 itens cômicos iniciais distribuídos pelos 6 slots de equipamento (`head`, `cape`, `chest`, `weapon`, `legs`, `boots`; a migration 009 troca `chest`/`legs` por `suit`/`belt`).
 - `migrations/003_training_energy_and_shop.sql`: adiciona `training_energy` (`0–10`) e `shop_free_refresh_used_at` em `heroes`, além da tabela `hero_shop_offers` (grade 3×3 da *Lojinha da Dona Márcia*) com RLS e escrita restrita ao servidor.
 - `migrations/004_item_sell_price.sql`: adiciona `sell_price_pilas` em `hero_inventory` para armazenar o valor de venda (60%–80%) calculado na aquisição.
 - `migrations/005_regions_and_no_item_levels.sql`: remove requisitos de nível de itens/missões iniciais e adiciona as missões das regiões de nível `10`, `20`, `30`, `40` e `50`.
+- `migrations/006_teams_system.sql`, `007_phase2_social_retention.sql` e `008_hero_poses_catalog.sql`: times, patrulha/mensagens e catálogo de poses.
+- `migrations/009_suits_and_belts.sql`: troca os slots `chest` → `suit` (Traje) e `legs` → `belt` (Cinto), cadastra 6 trajes e 6 cintos e converte os itens antigos dos jogadores e da loja para o equivalente novo.
 
 ## Como aplicar
 1. **Via Supabase CLI:**
