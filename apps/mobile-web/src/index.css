@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Celular deitado: pouca altura, tudo mais compacto para o herói caber inteiro em cena */
+@custom-variant low (@media (max-height: 560px));
+
 @theme {
   --font-display: "Silkscreen", ui-monospace, monospace;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -38,10 +41,16 @@ body,
 }
 
 .hq-card {
-  background-color: var(--color-hq-paper);
   border: 3px solid var(--color-hq-ink);
   border-radius: 0.25rem;
   box-shadow: 4px 4px 0 0 var(--color-hq-ink);
+}
+
+/* Em camada: um bg-* na tela troca o fundo do cartão */
+@layer components {
+  .hq-card {
+    background-color: var(--color-hq-paper);
+  }
 }
 
 .hq-card-sm {

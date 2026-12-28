@@ -13,6 +13,11 @@ Esta pasta guarda as migrations versionadas do banco PostgreSQL no Supabase.
 - `migrations/005_regions_and_no_item_levels.sql`: remove requisitos de nível de itens/missões iniciais e adiciona as missões das regiões de nível `10`, `20`, `30`, `40` e `50`.
 - `migrations/006_teams_system.sql`, `007_phase2_social_retention.sql` e `008_hero_poses_catalog.sql`: times, patrulha/mensagens e catálogo de poses.
 - `migrations/009_suits_and_belts.sql`: troca os slots `chest` → `suit` (Traje) e `legs` → `belt` (Cinto), cadastra 6 trajes e 6 cintos e converte os itens antigos dos jogadores e da loja para o equivalente novo.
+- `migrations/010_classic_pose.sql`: pose clássica 3/4 (`postura_lateral`).
+- `migrations/011_parody_items.sql`: 18 itens paródia.
+- `migrations/012_achievements.sql`, `013_pets.sql` e `014_team_battle_rules.sql`: conquistas, acompanhantes e regras dos combates de time.
+
+A API desta versão depende das migrations `010` a `014`.
 
 ## Como aplicar
 1. **Via Supabase CLI:**

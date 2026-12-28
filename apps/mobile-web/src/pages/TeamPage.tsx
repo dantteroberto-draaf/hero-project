@@ -102,7 +102,7 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
     const canAffordCreate = heroData.hero.pilas >= TEAM_CREATION_COST_PILAS;
 
     return (
-      <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px] text-white">
+      <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px] text-white">
         {feedback && (
           <div
             className={`flex items-center justify-between rounded-lg border-2 border-slate-950 px-3 py-1 text-xs xl:text-sm font-extrabold ${
@@ -356,9 +356,9 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
   const opponentTeams = (directoryData?.teams ?? []).filter((t) => t.id !== team.id);
 
   return (
-    <div className="flex h-full flex-col gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px] text-white">
+    <div className="flex h-full flex-col gap-2 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px] text-white">
       {/* Header do Time */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/85 px-3 py-2 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 low:py-1 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/85 px-3 py-2 backdrop-blur-sm">
         <div className="flex min-w-0 items-center gap-2.5">
           <TeamEmblem emblem={team.emblemConfig} className="h-10 w-10" />
           <div className="min-w-0">

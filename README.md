@@ -51,9 +51,20 @@ Pare o servidor (`Ctrl+C`) e suba no modo que quiser; o site acompanha a API soz
 
 ```bash
 npm run dev:local      # memória: 3 rivais, 9.999 Pilas e Churros, dados zeram ao reiniciar
+npm run dev:local:60   # igual ao local, mas o herói nasce no nível 60 (acompanhantes e todas as regiões)
 npm run dev:supabase   # banco real: login por e-mail, dados persistem (exige as chaves nos .env)
 npm run dev            # automático: Supabase se as chaves existirem, local se não
 ```
+
+## Novidades da expansão pixel art
+
+- **Conquistas** (medalha no topo): 20 conquistas com 4 tiers, prêmios e títulos.
+- **Acompanhantes** (botão Bichos na aba Herói): 6 bichos a partir do nível 60, com bônus e efeito em combate.
+- **Missão em andamento**: janela central com contagem regressiva; o mapa volta ao concluir ou cancelar.
+- **Combates de time**: lutas 1v1 em fila, com resultado no Correio e replay.
+- **Cenários**: desenhados por código em `scripts/assets/draw_scenes.py` (`python3 scripts/assets/draw_scenes.py [nome]`, requer Pillow).
+
+> O modo Supabase desta versão exige as migrations `010` a `014`. Aplique-as antes de rodar `npm run dev:supabase`.
 
 ## Comandos Principais
 

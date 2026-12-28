@@ -260,7 +260,7 @@ export function CombatViewer({
         {/* Visual Duel Arena */}
         <div
           key={latestTurn?.isCrit ? `arena-${visibleCount}` : 'arena-static'}
-          className={`relative flex min-h-[290px] flex-1 flex-col justify-between overflow-hidden sm:min-h-[340px] ${
+          className={`relative flex min-h-[290px] flex-1 flex-col justify-between overflow-hidden sm:min-h-[340px] low:min-h-0 ${
             latestTurn?.isCrit ? 'combat-arena-shake' : ''
           }`}
         >
@@ -328,7 +328,7 @@ export function CombatViewer({
           </div>
 
           {/* Fighters Stage */}
-          <div className="relative z-10 flex flex-1 items-end justify-between px-4 pb-3 pt-4 sm:px-12">
+          <div className="relative z-10 flex flex-1 items-end justify-between px-4 pb-3 pt-4 low:pb-1 low:pt-1 sm:px-12">
             {/* Floor glow */}
             <div className="pointer-events-none absolute inset-x-10 bottom-2 h-8 rounded-full bg-slate-950/65 blur-md" />
 
@@ -348,7 +348,7 @@ export function CombatViewer({
                   poseId={leftFighter.poseId}
                   avatarConfig={leftFighter.avatarConfig}
                   visualItems={leftFighter.visualItems}
-                  className="h-52 sm:h-64 xl:h-80"
+                  className="h-52 sm:h-64 xl:h-80 low:h-44"
                 />
               </div>
 
@@ -416,7 +416,7 @@ export function CombatViewer({
                     poseId={rightFighter.poseId}
                     avatarConfig={rightFighter.avatarConfig}
                     visualItems={rightFighter.visualItems}
-                    className="h-52 sm:h-64 xl:h-80"
+                    className="h-52 sm:h-64 xl:h-80 low:h-44"
                   />
                 </div>
               </div>

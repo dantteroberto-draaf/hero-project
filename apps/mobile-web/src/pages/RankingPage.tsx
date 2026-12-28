@@ -32,7 +32,7 @@ export function RankingPage({ heroData, onOpenProfile }: RankingPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
+    <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px]">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 px-4 py-2 text-white backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <UiIcon name="trophy" className="h-8 w-8" />

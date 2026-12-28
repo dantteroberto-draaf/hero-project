@@ -55,7 +55,7 @@ export function BottomNavDock({ activeTab, onSelect, missionStatus = null }: Bot
               }`}
             >
               <span
-                className={`relative flex h-12 w-12 items-center justify-center rounded-full border-[3px] bg-gradient-to-b transition-all duration-100 sm:h-14 sm:w-14 xl:h-[76px] xl:w-[76px] ${bgClass} ${
+                className={`relative flex h-12 w-12 items-center justify-center rounded-full border-[3px] bg-gradient-to-b transition-all duration-100 sm:h-14 sm:w-14 low:h-12 low:w-12 xl:h-[76px] xl:w-[76px] ${bgClass} ${
                   isActive
                     ? 'border-yellow-300 ring-2 ring-amber-400/80 shadow-[0_0_16px_rgba(250,204,21,0.85),0_4px_0_0_#020617]'
                     : 'border-amber-500/85 ring-2 ring-slate-950 shadow-[0_3px_0_0_#020617] group-hover:border-yellow-300'
@@ -78,8 +78,8 @@ export function BottomNavDock({ activeTab, onSelect, missionStatus = null }: Bot
                   tab={id}
                   className={`relative z-10 transition-transform duration-100 ${
                     isActive
-                      ? 'h-11 w-11 sm:h-13 sm:w-13 xl:h-[72px] xl:w-[72px]'
-                      : 'h-10 w-10 group-hover:scale-105 sm:h-12 sm:w-12 xl:h-[72px] xl:w-[72px]'
+                      ? 'h-11 w-11 sm:h-13 sm:w-13 low:h-11 low:w-11 xl:h-[72px] xl:w-[72px]'
+                      : 'h-10 w-10 group-hover:scale-105 sm:h-12 sm:w-12 low:h-10 low:w-10 xl:h-[72px] xl:w-[72px]'
                   }`}
                 />
               </span>

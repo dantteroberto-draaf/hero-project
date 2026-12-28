@@ -36,7 +36,7 @@ export function TeamBattleViewer({ battleId, myTeamId, onClose }: TeamBattleView
         aria-label="Combate de times"
         className="hq-card flex max-h-[96%] w-full max-w-5xl flex-col overflow-hidden !bg-slate-950 text-white"
       >
-        <header className="flex items-center justify-between border-b-[3px] border-slate-950 bg-rose-600 px-4 py-2">
+        <header className="flex items-center justify-between border-b-[3px] border-slate-950 bg-rose-600 px-4 py-2 low:py-0.5">
           <h2 className="hq-title text-xl text-yellow-200 xl:text-2xl">Combate de Times</h2>
           <button
             type="button"
@@ -155,13 +155,13 @@ function Playback({
       <div className="relative">
         <div key={`${side}-${index}`} className={`${finished ? '' : motion} ${fallen ? 'opacity-45 grayscale' : ''}`}>
           <div className={left ? '' : '-scale-x-100'}>
-            <HeroOnStage {...canvas} className="h-52 sm:h-60 xl:h-80" />
+            <HeroOnStage {...canvas} className="h-52 sm:h-60 xl:h-80 low:h-[124px]" />
           </div>
         </div>
         {turn && !acting && !finished && (
           <div
             key={`hit-${index}`}
-            className={`combat-float-dmg hud-value pointer-events-none absolute inset-x-0 top-14 z-10 text-center ${
+            className={`combat-float-dmg hud-value pointer-events-none absolute inset-x-0 top-14 z-10 low:top-6 text-center ${
               turn.dodge ? 'text-xl text-sky-300' : turn.crit ? 'text-4xl text-yellow-300' : 'text-3xl text-rose-300'
             }`}
           >
@@ -174,7 +174,7 @@ function Playback({
 
   return (
     <>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3 bg-slate-900 px-4 py-2">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3 bg-slate-900 px-4 py-2 low:py-1">
         <Queue name={battle.attackerTeamName} fighters={fighters} side="attacker" out={out} current={attacker.heroId} canvasOf={canvasOf} />
         <div className="text-center">
           <div className="text-xs font-extrabold text-slate-300 xl:text-sm">Nocautes</div>
@@ -216,7 +216,7 @@ function Playback({
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-slate-950 bg-slate-900 px-4 py-2">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-slate-950 bg-slate-900 px-4 py-2 low:py-1">
         <p className="min-w-0 flex-1 truncate text-xs font-bold text-slate-200 xl:text-base">
           <span className="mr-2 rounded bg-yellow-400 px-1.5 text-slate-950">
             Luta {frame.roundIndex + 1}/{log.rounds.length}
