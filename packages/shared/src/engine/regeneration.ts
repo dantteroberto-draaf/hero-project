@@ -17,6 +17,7 @@ export interface LazyRegenInput {
   now?: Date | string;
   baseIntervalSeconds: number;
   booster?: ActiveRegenBooster | null;
+  teamBonusPercent?: number;
 }
 
 export interface LazyRegenResult {
@@ -56,11 +57,12 @@ export function calculateLazyRegeneration(input: LazyRegenInput): LazyRegenResul
 
   const boosterExpiresMs = input.booster ? toTimestampMs(input.booster.expiresAt) : null;
   const boosterBonus = input.booster ? Math.max(0, input.booster.bonusPercent) : 0;
+  const teamBonus = Math.max(0, input.teamBonusPercent ?? 0);
   const boosterActiveAtNow =
     boosterExpiresMs !== null && boosterBonus > 0 && boosterExpiresMs > nowMs;
   const effectiveIntervalAtNow = getEffectiveRegenIntervalSeconds(
     baseInterval,
-    boosterActiveAtNow ? boosterBonus : 0,
+    (boosterActiveAtNow ? boosterBonus : 0) + teamBonus,
   );
 
   // Já está cheio ou relógio não avançou
@@ -97,16 +99,17 @@ export function calculateLazyRegeneration(input: LazyRegenInput): LazyRegenResul
 
   if (crossedBoosterBoundary && boosterExpiresMs !== null) {
     const boostedSeconds = (boosterExpiresMs - updatedAtMs) / 1000;
-    const boostedInterval = getEffectiveRegenIntervalSeconds(baseInterval, boosterBonus);
+    const boostedInterval = getEffectiveRegenIntervalSeconds(baseInterval, boosterBonus + teamBonus);
+    const unboostedInterval = getEffectiveRegenIntervalSeconds(baseInterval, teamBonus);
     const unboostedSeconds = (nowMs - boosterExpiresMs) / 1000;
-    totalUnits = boostedSeconds / boostedInterval + unboostedSeconds / baseInterval;
+    totalUnits = boostedSeconds / boostedInterval + unboostedSeconds / unboostedInterval;
   } else {
     const elapsedSeconds = (nowMs - updatedAtMs) / 1000;
     const activeDuringWindow =
       boosterExpiresMs !== null && boosterBonus > 0 && boosterExpiresMs > nowMs;
     const interval = getEffectiveRegenIntervalSeconds(
       baseInterval,
-      activeDuringWindow ? boosterBonus : 0,
+      (activeDuringWindow ? boosterBonus : 0) + teamBonus,
     );
     totalUnits = elapsedSeconds / interval;
   }
@@ -153,6 +156,7 @@ export interface HeroResourceRegenParams {
   updatedAt: Date | string;
   now?: Date | string;
   booster?: ActiveRegenBooster | null;
+  teamBonusPercent?: number;
 }
 
 export function calculateHeroEnergy(params: HeroResourceRegenParams): LazyRegenResult {

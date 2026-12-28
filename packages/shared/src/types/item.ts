@@ -1,4 +1,4 @@
-export type EquipmentSlot = 'head' | 'cape' | 'chest' | 'weapon' | 'legs' | 'boots';
+export type EquipmentSlot = 'head' | 'cape' | 'suit' | 'weapon' | 'belt' | 'boots';
 
 export type ItemRarity = 'comum' | 'raro' | 'epico' | 'lendario';
 

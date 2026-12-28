@@ -115,5 +115,88 @@ describe('stats engine', () => {
     expect(comparison.delta.resistencia).toBe(-2);
     expect(comparison.delta.malandragem).toBe(3);
     expect(comparison.delta.sorte).toBe(0);
+    expect(comparison.totalCandidateStats).toBe(15);
+    expect(comparison.totalEquippedStats).toBe(11);
+    expect(comparison.totalDelta).toBe(4);
+  });
+
+  it('computes negative totalDelta for weaker items and positive totalDelta including weaponDamage for empty slots', () => {
+    const equippedWeapon = {
+      template: {
+        baseForca: 6,
+        baseResistencia: 2,
+        baseMalandragem: 4,
+        baseSorte: 1,
+        weaponDamage: 10,
+      },
+    };
+    const weakerWeapon = {
+      template: {
+        baseForca: 3,
+        baseResistencia: 1,
+        baseMalandragem: 2,
+        baseSorte: 0,
+        weaponDamage: 6,
+      },
+    };
+
+    const down = compareItemStats(weakerWeapon, equippedWeapon);
+    expect(down.totalCandidateStats).toBe(12);
+    expect(down.totalEquippedStats).toBe(23);
+    expect(down.totalDelta).toBe(-11);
+
+    const empty = compareItemStats(equippedWeapon, null);
+    expect(empty.totalCandidateStats).toBe(23);
+    expect(empty.totalEquippedStats).toBe(0);
+    expect(empty.totalDelta).toBe(23);
+  });
+
+  it('applies teamSkillsBonusPercent strictly to baseStats and never to item stats', () => {
+    const hugeItem: HeroInventoryItem = {
+      id: 'inv-big',
+      heroId: 'hero-1',
+      templateId: 'weapon_rodo_justica_cosmica',
+      itemLevel: 10,
+      bonusStats: { forca: 100, resistencia: 50 },
+      isEquipped: true,
+      isTransmog: false,
+      sellPricePilas: 200,
+      acquiredAt: '2026-12-20T12:00:00Z',
+      template: {
+        id: 'weapon_rodo_justica_cosmica',
+        name: 'Rodo Cósmico',
+        flavorText: 'Limpa até o ego.',
+        slot: 'weapon',
+        rarity: 'epico',
+        minLevel: 1,
+        assetKey: 'weapon_rodo_justica_cosmica',
+        baseForca: 0,
+        baseResistencia: 0,
+        baseMalandragem: 0,
+        baseSorte: 0,
+        weaponDamage: 10,
+        specialEffectKey: null,
+      },
+    };
+
+    const result = calculateEffectiveStats({
+      baseStats: { forca: 20, resistencia: 10, malandragem: 15, sorte: 5 },
+      equippedItems: [hugeItem],
+      teamSkillsBonusPercent: 10, // +10% ONLY on baseStats => +2 Força, +1 Res, +1 Mal, +0 Sorte
+      skillsBoosterPercent: 0,
+    });
+
+    expect(result.teamBaseStatBonus).toEqual({
+      forca: 2,
+      resistencia: 1,
+      malandragem: 1,
+      sorte: 0,
+    });
+    expect(result.stats).toEqual({
+      forca: 122, // 20 base + 2 team + 100 item (NOT 120 * 1.1)
+      resistencia: 61, // 10 base + 1 team + 50 item
+      malandragem: 16,
+      sorte: 5,
+    });
   });
 });

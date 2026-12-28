@@ -5,8 +5,14 @@ import {
   ELO_K_FACTOR,
   REVENGE_BONUS_MULTIPLIER,
 } from '../constants/game.js';
-import type { CombatLog, CombatTurnEvent, CombatantSnapshot } from '../types/duel.js';
+import type {
+  CombatLog,
+  CombatTurnEvent,
+  CombatantSnapshot,
+  CombatantVisualSnapshot,
+} from '../types/duel.js';
 import type { HeroStats } from '../types/hero.js';
+import type { EquipmentSlot, HeroInventoryItem } from '../types/item.js';
 import { calculateMaxHp } from './stats.js';
 
 export interface CombatantInput {
@@ -17,11 +23,36 @@ export interface CombatantInput {
   stats: HeroStats;
   weaponDamage: number;
   specialEffects?: readonly string[];
+  visual?: CombatantVisualSnapshot;
+}
+
+/**
+ * Extrai os `assetKey` visuais por slot (prioriza `isTransmog` sobre `isEquipped`).
+ */
+export function extractVisualAssetKeys(
+  items: readonly HeroInventoryItem[],
+): Partial<Record<EquipmentSlot, string>> {
+  const result: Partial<Record<EquipmentSlot, string>> = {};
+  for (const item of items) {
+    const slot = item.template?.slot;
+    const assetKey = item.template?.assetKey;
+    if (!slot || !assetKey || !item.isEquipped) continue;
+    result[slot] = assetKey;
+  }
+  for (const item of items) {
+    const slot = item.template?.slot;
+    const assetKey = item.template?.assetKey;
+    if (!slot || !assetKey || !item.isTransmog) continue;
+    result[slot] = assetKey;
+  }
+  return result;
 }
 
 export interface SimulateCombatOptions {
   seed?: number | string;
   rng?: () => number;
+  attackerStartHp?: number;
+  defenderStartHp?: number;
 }
 
 export interface DuelRewardInput {
@@ -158,6 +189,7 @@ function toSnapshot(input: CombatantInput): CombatantSnapshot {
     maxHp: calculateMaxHp(input.stats.resistencia, input.level),
     stats: { ...input.stats },
     weaponDamage: Math.max(0, input.weaponDamage),
+    ...(input.visual ? { visual: input.visual } : {}),
   };
 }
 
@@ -177,8 +209,14 @@ export function simulateCombat(
   const attackerSnap = toSnapshot(attacker);
   const defenderSnap = toSnapshot(defender);
 
-  let attackerHp = attackerSnap.maxHp;
-  let defenderHp = defenderSnap.maxHp;
+  let attackerHp =
+    options.attackerStartHp !== undefined
+      ? clamp(1, attackerSnap.maxHp, Math.round(options.attackerStartHp))
+      : attackerSnap.maxHp;
+  let defenderHp =
+    options.defenderStartHp !== undefined
+      ? clamp(1, defenderSnap.maxHp, Math.round(options.defenderStartHp))
+      : defenderSnap.maxHp;
 
   const attackerEffects =
     attacker.specialEffects && attacker.specialEffects.length > 0

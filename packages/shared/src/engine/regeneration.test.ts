@@ -107,4 +107,33 @@ describe('lazy regeneration engine', () => {
     expect(result.updatedAt.toISOString()).toBe(start.toISOString());
     expect(result.nextPointInSeconds).toBe(240);
   });
+
+  it('stacks team regen bonus with and without active booster', () => {
+    const start = new Date('2026-12-19T12:00:00Z');
+    const now = new Date('2026-12-19T12:05:00Z'); // 300s
+
+    // Sem energético, +20% do time => 360 / 1.2 = 300s => ganha exatamente 1 ponto
+    const teamOnly = calculateHeroEnergy({
+      currentValue: 50,
+      updatedAt: start,
+      now,
+      teamBonusPercent: 20,
+    });
+    expect(teamOnly.value).toBe(51);
+    expect(teamOnly.effectiveIntervalSeconds).toBe(300);
+
+    // Com energético +20% + time +30% => 360 / 1.5 = 240s
+    const stacked = calculateHeroEnergy({
+      currentValue: 50,
+      updatedAt: start,
+      now,
+      teamBonusPercent: 30,
+      booster: {
+        bonusPercent: 20,
+        expiresAt: '2026-12-26T12:00:00Z',
+      },
+    });
+    expect(stacked.value).toBe(51);
+    expect(stacked.effectiveIntervalSeconds).toBe(240);
+  });
 });

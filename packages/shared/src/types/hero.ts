@@ -1,5 +1,23 @@
 export type StatKey = 'forca' | 'resistencia' | 'malandragem' | 'sorte';
 
+export type HeroGender = 'masculino' | 'feminino';
+
+export type EyeStyle = 'classico' | 'anime' | 'determinado' | 'fofo' | 'desconfiado' | 'fechado';
+
+export type MouthStyle = 'sorriso' | 'serio' | 'sorrisao' | 'malandro' | 'surpreso' | 'determinado';
+
+export type EyebrowStyle = 'normal' | 'grossa' | 'arqueada' | 'brava' | 'fina' | 'unibrow';
+
+export type NoseStyle =
+  | 'classico'
+  | 'batata'
+  | 'pontudo'
+  | 'arrebitado'
+  | 'largo'
+  | 'fino';
+
+export type FaceShape = 'oval' | 'quadrado' | 'redondo' | 'afilado' | 'coracao';
+
 export interface HeroStats {
   forca: number;
   resistencia: number;
@@ -8,10 +26,17 @@ export interface HeroStats {
 }
 
 export interface AvatarConfig {
+  gender?: HeroGender;
   skinTone: string;
   hairStyle: string;
   hairColor: string;
   faceStyle: string;
+  eyeStyle?: EyeStyle;
+  mouthStyle?: MouthStyle;
+  eyebrowStyle?: EyebrowStyle;
+  noseStyle?: NoseStyle;
+  faceShape?: FaceShape;
+  showWeapon?: boolean;
   suitPrimaryColor: string;
   suitSecondaryColor: string;
 }
@@ -34,6 +59,7 @@ export interface Hero {
   userId: string;
   name: string;
   title: string;
+  bio: string;
   level: number;
   xp: number;
   pilas: number;
@@ -50,6 +76,9 @@ export interface Hero {
   dailyTrainingResetAt: string;
   trainingEnergy: number;
   shopFreeRefreshUsedAt: string | null;
+  patrolStreak: number;
+  patrolBestStreak: number;
+  patrolLastCompletedDate: string | null;
   stats: HeroStats;
   activePoseId: string;
   avatarConfig: AvatarConfig;
@@ -61,4 +90,10 @@ export interface CreateHeroInput {
   title?: string;
   activePoseId?: string;
   avatarConfig: AvatarConfig;
+}
+
+export interface UpdateHeroAppearanceInput {
+  title?: string;
+  bio?: string;
+  avatarConfig?: Partial<AvatarConfig>;
 }

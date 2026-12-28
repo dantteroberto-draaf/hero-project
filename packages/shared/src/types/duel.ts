@@ -1,4 +1,11 @@
-import type { HeroStats } from './hero.js';
+import type { AvatarConfig, HeroStats } from './hero.js';
+import type { EquipmentSlot } from './item.js';
+
+export interface CombatantVisualSnapshot {
+  poseId: string;
+  avatarConfig: AvatarConfig;
+  equippedAssetKeys: Partial<Record<EquipmentSlot, string>>;
+}
 
 export interface CombatantSnapshot {
   id: string;
@@ -8,6 +15,7 @@ export interface CombatantSnapshot {
   maxHp: number;
   stats: HeroStats;
   weaponDamage: number;
+  visual?: CombatantVisualSnapshot;
 }
 
 export interface CombatTurnEvent {

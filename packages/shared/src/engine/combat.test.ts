@@ -8,9 +8,11 @@ import {
   calculateLuckChance,
   calculatePveDropBonus,
   createSeededRng,
+  extractVisualAssetKeys,
   simulateCombat,
   type CombatantInput,
 } from './combat.js';
+import type { HeroInventoryItem } from '../types/item.js';
 
 const baseHero: CombatantInput = {
   id: 'hero-a',
@@ -175,5 +177,113 @@ describe('combat engine formulas', () => {
     expect(loss.attackerHonorDelta).toBe(-12);
     expect(loss.defenderHonorDelta).toBe(12);
     expect(loss.pilasReward).toBe(0);
+  });
+
+  it('extracts visual asset keys prioritizing transmog and preserves visual snapshots in combat logs', () => {
+    const items: HeroInventoryItem[] = [
+      {
+        id: 'i1',
+        heroId: 'h1',
+        templateId: 'head_a',
+        itemLevel: 1,
+        bonusStats: {},
+        isEquipped: true,
+        isTransmog: false,
+        sellPricePilas: 10,
+        acquiredAt: '2026-12-27T00:00:00Z',
+        template: {
+          id: 'head_a',
+          name: 'Capacete',
+          flavorText: '',
+          slot: 'head',
+          rarity: 'comum',
+          minLevel: 1,
+          assetKey: 'head_capacete_entregador',
+          baseForca: 1,
+          baseResistencia: 1,
+          baseMalandragem: 0,
+          baseSorte: 0,
+          weaponDamage: 0,
+          specialEffectKey: null,
+        },
+      },
+      {
+        id: 'i2',
+        heroId: 'h1',
+        templateId: 'head_b',
+        itemLevel: 1,
+        bonusStats: {},
+        isEquipped: false,
+        isTransmog: true,
+        sellPricePilas: 10,
+        acquiredAt: '2026-12-27T00:00:00Z',
+        template: {
+          id: 'head_b',
+          name: 'Juliet',
+          flavorText: '',
+          slot: 'head',
+          rarity: 'raro',
+          minLevel: 1,
+          assetKey: 'head_juliet_papelao',
+          baseForca: 0,
+          baseResistencia: 0,
+          baseMalandragem: 1,
+          baseSorte: 0,
+          weaponDamage: 0,
+          specialEffectKey: null,
+        },
+      },
+      {
+        id: 'i3',
+        heroId: 'h1',
+        templateId: 'cape_a',
+        itemLevel: 1,
+        bonusStats: {},
+        isEquipped: true,
+        isTransmog: false,
+        sellPricePilas: 10,
+        acquiredAt: '2026-12-27T00:00:00Z',
+        template: {
+          id: 'cape_a',
+          name: 'Capa Lona',
+          flavorText: '',
+          slot: 'cape',
+          rarity: 'comum',
+          minLevel: 1,
+          assetKey: 'cape_lona_caminhao',
+          baseForca: 0,
+          baseResistencia: 1,
+          baseMalandragem: 0,
+          baseSorte: 0,
+          weaponDamage: 0,
+          specialEffectKey: null,
+        },
+      },
+    ];
+
+    const visualKeys = extractVisualAssetKeys(items);
+    expect(visualKeys).toEqual({
+      head: 'head_juliet_papelao',
+      cape: 'cape_lona_caminhao',
+    });
+
+    const avatarA = {
+      gender: 'masculino' as const,
+      skinTone: '#f1c27d',
+      hairStyle: 'anime_goku',
+      hairColor: '#1f2937',
+      faceStyle: 'confiante',
+      suitPrimaryColor: '#f8fafc',
+      suitSecondaryColor: '#38bdf8',
+    };
+    const log = simulateCombat(
+      { ...baseHero, visual: { poseId: 'disparo_teia', avatarConfig: avatarA, equippedAssetKeys: visualKeys } },
+      { ...baseEnemy, visual: { poseId: 'bracos_cruzados', avatarConfig: avatarA, equippedAssetKeys: {} } },
+      { seed: 'visual-check' },
+    );
+
+    expect(log.attacker.visual?.poseId).toBe('disparo_teia');
+    expect(log.attacker.visual?.equippedAssetKeys).toEqual(visualKeys);
+    expect(log.defender.visual?.poseId).toBe('bracos_cruzados');
   });
 });

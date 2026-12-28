@@ -13,6 +13,9 @@ export interface ItemStatComparison {
   candidate: ItemStatTotals;
   equipped: ItemStatTotals;
   delta: ItemStatTotals;
+  totalCandidateStats: number;
+  totalEquippedStats: number;
+  totalDelta: number;
 }
 
 export function getItemTotalStats(
@@ -52,6 +55,12 @@ export function compareItemStats(
     ? getItemTotalStats(equipped.template, equipped.bonusStats)
     : { forca: 0, resistencia: 0, malandragem: 0, sorte: 0, weaponDamage: 0 };
 
+  const sumTotals = (t: ItemStatTotals) =>
+    t.forca + t.resistencia + t.malandragem + t.sorte + t.weaponDamage;
+  const totalCandidateStats = sumTotals(c);
+  const totalEquippedStats = sumTotals(e);
+  const totalDelta = totalCandidateStats - totalEquippedStats;
+
   return {
     candidate: c,
     equipped: e,
@@ -62,6 +71,9 @@ export function compareItemStats(
       sorte: c.sorte - e.sorte,
       weaponDamage: c.weaponDamage - e.weaponDamage,
     },
+    totalCandidateStats,
+    totalEquippedStats,
+    totalDelta,
   };
 }
 
@@ -69,11 +81,14 @@ export interface EffectiveStatsInput {
   baseStats: HeroStats;
   equippedItems?: readonly HeroInventoryItem[];
   skillsBoosterPercent?: number;
+  teamSkillsBonusPercent?: number;
 }
 
 export interface EffectiveStatsResult {
   stats: HeroStats;
   rawStatsBeforeBooster: HeroStats;
+  teamBaseStatBonus: HeroStats;
+  teamSkillsBonusPercent: number;
   weaponDamage: number;
   skillsMultiplier: number;
   specialEffects: string[];
@@ -88,15 +103,24 @@ export function calculateMaxHp(resistencia: number, level: number): number {
 }
 
 /**
- * Soma atributos base + itens equipados (template + bônus) e aplica o multiplicador
- * do Energético de Habilidades (+10% / +15% / +20%), coletando efeitos especiais.
+ * Soma atributos base + bônus de time (calculado EXCLUSIVAMENTE sobre baseStats)
+ * + itens equipados (template + bônus) e aplica o multiplicador do Energético
+ * de Habilidades (+10% / +15% / +20%), coletando efeitos especiais.
  */
 export function calculateEffectiveStats(input: EffectiveStatsInput): EffectiveStatsResult {
+  const teamSkillsBonusPercent = Math.max(0, input.teamSkillsBonusPercent ?? 0);
+  const teamBaseStatBonus: HeroStats = {
+    forca: Math.floor((input.baseStats.forca * teamSkillsBonusPercent) / 100),
+    resistencia: Math.floor((input.baseStats.resistencia * teamSkillsBonusPercent) / 100),
+    malandragem: Math.floor((input.baseStats.malandragem * teamSkillsBonusPercent) / 100),
+    sorte: Math.floor((input.baseStats.sorte * teamSkillsBonusPercent) / 100),
+  };
+
   const raw: HeroStats = {
-    forca: input.baseStats.forca,
-    resistencia: input.baseStats.resistencia,
-    malandragem: input.baseStats.malandragem,
-    sorte: input.baseStats.sorte,
+    forca: input.baseStats.forca + teamBaseStatBonus.forca,
+    resistencia: input.baseStats.resistencia + teamBaseStatBonus.resistencia,
+    malandragem: input.baseStats.malandragem + teamBaseStatBonus.malandragem,
+    sorte: input.baseStats.sorte + teamBaseStatBonus.sorte,
   };
 
   let weaponDamage = 0;
@@ -138,6 +162,8 @@ export function calculateEffectiveStats(input: EffectiveStatsInput): EffectiveSt
   return {
     stats,
     rawStatsBeforeBooster: raw,
+    teamBaseStatBonus,
+    teamSkillsBonusPercent,
     weaponDamage,
     skillsMultiplier,
     specialEffects: [...effectSet],

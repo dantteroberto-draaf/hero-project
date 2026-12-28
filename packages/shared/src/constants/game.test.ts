@@ -32,7 +32,7 @@ describe('@hero/shared game constants', () => {
 
   it('defines 4 main stats and 6 equipment slots', () => {
     expect(STAT_KEYS).toEqual(['forca', 'resistencia', 'malandragem', 'sorte']);
-    expect(EQUIPMENT_SLOTS).toEqual(['head', 'cape', 'chest', 'weapon', 'legs', 'boots']);
+    expect(EQUIPMENT_SLOTS).toEqual(['head', 'cape', 'suit', 'weapon', 'belt', 'boots']);
   });
 
   it('defines regions unlocking at levels 1, 10, 20, 30, 40, and 50', () => {
