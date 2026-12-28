@@ -1,14 +1,17 @@
-import type {
-  AvatarConfig,
-  CombatLog,
-  CombatantSnapshot,
-  EquipmentSlot,
-  HeroInventoryItem,
+import {
+  PET_EFFECT_LABELS_PT,
+  SPECIAL_EFFECT_LABELS_PT,
+  type AvatarConfig,
+  type CombatLog,
+  type CombatantSnapshot,
+  type EquipmentSlot,
+  type HeroInventoryItem,
+  type PetTurnEvent,
 } from '@hero/shared';
 import { UiIcon } from './UiIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { HeroCanvas } from './HeroCanvas';
+import { HeroOnStage, type StagePet } from './HeroOnStage';
 
 export interface CombatViewerProps {
   combatLog: CombatLog;
@@ -36,6 +39,7 @@ function visualSnapshotToCanvasProps(fighter: CombatantSnapshot): {
   poseId: string;
   avatarConfig: AvatarConfig;
   visualItems: HeroInventoryItem[];
+  pet: StagePet | null;
 } {
   if (fighter.visual) {
     const visualItems: HeroInventoryItem[] = [];
@@ -75,6 +79,9 @@ function visualSnapshotToCanvasProps(fighter: CombatantSnapshot): {
       poseId: fighter.visual.poseId || 'maos_na_cintura',
       avatarConfig: fighter.visual.avatarConfig,
       visualItems,
+      pet: fighter.visual.petAssetKey
+        ? { assetKey: fighter.visual.petAssetKey, name: fighter.pet?.name ?? 'Acompanhante' }
+        : null,
     };
   }
 
@@ -95,7 +102,17 @@ function visualSnapshotToCanvasProps(fighter: CombatantSnapshot): {
       suitSecondaryColor: FALLBACK_SUITS[hash % FALLBACK_SUITS.length]!,
     },
     visualItems: [],
+    pet: null,
   };
+}
+
+function effectLabel(key: string): string {
+  return SPECIAL_EFFECT_LABELS_PT[key]?.name ?? key;
+}
+
+function petCallout({ effectKey, petName, damage, heal }: PetTurnEvent): string {
+  const extra = damage ? ` (-${damage})` : heal ? ` (+${heal} HP)` : '';
+  return `${petName} ${PET_EFFECT_LABELS_PT[effectKey].callout}${extra}!`;
 }
 
 function ComicBurstStar({ color, innerColor }: { color: string; innerColor: string }) {
@@ -324,11 +341,12 @@ export function CombatViewer({
                   leftLost ? 'opacity-50 grayscale-[55%]' : ''
                 }`}
               >
-                <HeroCanvas
+                <HeroOnStage
+                  pet={leftFighter.pet}
                   poseId={leftFighter.poseId}
                   avatarConfig={leftFighter.avatarConfig}
                   visualItems={leftFighter.visualItems}
-                  className="h-52 w-auto sm:h-64"
+                  className="h-52 sm:h-64 xl:h-80"
                 />
               </div>
 
@@ -391,11 +409,12 @@ export function CombatViewer({
                 }`}
               >
                 <div className="-scale-x-100">
-                  <HeroCanvas
+                  <HeroOnStage
+                    pet={rightFighter.pet}
                     poseId={rightFighter.poseId}
                     avatarConfig={rightFighter.avatarConfig}
                     visualItems={rightFighter.visualItems}
-                    className="h-52 w-auto sm:h-64"
+                    className="h-52 sm:h-64 xl:h-80"
                   />
                 </div>
               </div>
@@ -436,6 +455,18 @@ export function CombatViewer({
                 </div>
               )}
             </div>
+
+            {/* O acompanhante agiu neste turno */}
+            {latestTurn?.petEvent && (
+              <div
+                key={`pet-${visibleCount}`}
+                className={`combat-float-dmg pointer-events-none absolute bottom-2 z-30 rounded border-2 border-slate-950 bg-emerald-300 px-2 py-0.5 text-xs font-black text-slate-950 shadow-[2px_2px_0_#020617] xl:text-base ${
+                  leftIsAttacking ? 'left-[22%]' : 'right-[22%]'
+                }`}
+              >
+                {PET_EFFECT_LABELS_PT[latestTurn.petEvent.effectKey].name}!
+              </div>
+            )}
 
             {/* Result Overlay Banner when Finished */}
             {isFinished && (
@@ -486,7 +517,10 @@ export function CombatViewer({
                   <span className={latestTurn.isCrit ? 'text-yellow-300' : 'text-rose-300'}>
                     -{latestTurn.damage} HP
                     {latestTurn.isCrit ? ' • CRÍTICO!' : ''}
-                    {latestTurn.luckEffect ? ` • ${latestTurn.luckEffect}` : ''}
+                    {latestTurn.luckEffect ? ` • ${effectLabel(latestTurn.luckEffect)}` : ''}
+                    {latestTurn.petEvent && (
+                      <span className="text-emerald-300"> • {petCallout(latestTurn.petEvent)}</span>
+                    )}
                   </span>
                 )}
               </>
@@ -528,8 +562,11 @@ export function CombatViewer({
                       {turn.isDodge
                         ? ' (ESQUIVOU!)'
                         : ` (-${turn.damage} HP${turn.isCrit ? ' • CRÍTICO' : ''}${
-                            turn.luckEffect ? ` • ${turn.luckEffect}` : ''
+                            turn.luckEffect ? ` • ${effectLabel(turn.luckEffect)}` : ''
                           })`}
+                      {turn.petEvent && (
+                        <span className="text-emerald-300"> {petCallout(turn.petEvent)}</span>
+                      )}
                     </span>
                     <span className="hq-title text-xs xl:text-sm text-rose-400">{turn.onomatopoeia}</span>
                   </div>

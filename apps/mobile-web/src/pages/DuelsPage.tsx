@@ -6,7 +6,8 @@ import {
 import { UiIcon } from '../components/UiIcon';
 import { useRef, useState } from 'react';
 import { CombatViewer } from '../components/CombatViewer';
-import { HeroCanvas, resolveVisualItems } from '../components/HeroCanvas';
+import { resolveVisualItems } from '../components/HeroCanvas';
+import { HeroOnStage } from '../components/HeroOnStage';
 import {
   useAttackDuel,
   useDuelsOpponents,
@@ -161,11 +162,12 @@ export function DuelsPage({ heroData, onOpenProfile }: DuelsPageProps) {
         </section>
 
         <div className="col-span-4 flex h-full min-h-0 items-end justify-center pb-0.5">
-          <HeroCanvas
+          <HeroOnStage
+            pet={heroData.equippedPet}
             poseId={heroData.hero.activePoseId}
             avatarConfig={heroData.hero.avatarConfig}
             visualItems={visualItems}
-            className="h-[96%] max-h-[470px] min-h-[290px] w-auto max-w-full shrink-0"
+            className="h-full max-h-[600px] min-h-[290px]"
           />
         </div>
 

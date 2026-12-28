@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   EQUIPMENT_SLOTS,
   HERO_POSE_CATALOG,
+  PET_CATALOG,
   SPECIAL_EFFECT_LABELS_PT,
   type EnemyConfig,
 } from '@hero/shared';
@@ -266,5 +267,35 @@ describe('supabase MVP migrations', () => {
     // O catálogo inteiro (loja e drops) recebe as novidades sem repetir id
     expect(new Set(DEFAULT_ITEMS.map((t) => t.id)).size).toBe(DEFAULT_ITEMS.length);
     expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(PARODY_ITEMS));
+  });
+
+  it('protects achievements and their counter function in migration 012', () => {
+    const sql = readFileSync(resolve(migrationsDir, '012_achievements.sql'), 'utf-8');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.hero_achievements (');
+    expect(sql).toContain('ALTER TABLE public.hero_achievements ENABLE ROW LEVEL SECURITY;');
+    expect(sql).toContain(
+      'REVOKE INSERT, UPDATE, DELETE ON public.hero_achievements FROM anon, authenticated;',
+    );
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.add_hero_achievement_progress[^;]+FROM PUBLIC, anon, authenticated;/,
+    );
+  });
+
+  it('seeds the pet catalog in migration 013, matching @hero/shared', () => {
+    const sql = readFileSync(resolve(migrationsDir, '013_pets.sql'), 'utf-8');
+    for (const table of ['pet_templates', 'hero_pets']) {
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${table} (`);
+      expect(sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+      expect(sql).toContain(
+        `REVOKE INSERT, UPDATE, DELETE ON public.${table} FROM anon, authenticated;`,
+      );
+    }
+    for (const pet of PET_CATALOG) {
+      const { forca, resistencia, malandragem, sorte } = pet.baseStats;
+      expect(sql).toContain(`'${pet.id}', '${pet.name}',\n    '${pet.description}',`);
+      expect(sql).toContain(
+        `'${pet.assetKey}', ${forca}, ${resistencia}, ${malandragem}, ${sorte}, '${pet.effectKey}', ${pet.costPilas}`,
+      );
+    }
   });
 });

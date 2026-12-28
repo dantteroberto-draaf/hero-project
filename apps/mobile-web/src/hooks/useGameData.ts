@@ -12,6 +12,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   activateBooster,
+  adoptPet,
   ApiError,
   attackDuel,
   buyShopOffer,
@@ -30,6 +31,7 @@ import {
   deleteInboxMessage,
   donateToTeam,
   equipInventoryItem,
+  equipPet,
   fetchAchievements,
   fetchBoosters,
   fetchDuelOpponents,
@@ -41,6 +43,7 @@ import {
   fetchMissions,
   fetchMyTeam,
   fetchPatrol,
+  fetchPets,
   fetchRankings,
   fetchShop,
   fetchTeamRankings,
@@ -53,6 +56,7 @@ import {
   markInboxMessageRead,
   refillResource,
   refreshShop,
+  renamePet,
   resolveTeamBattle,
   respondTeamInvite,
   scheduleTeamBattle,
@@ -191,6 +195,7 @@ function useInvalidateAll() {
     void queryClient.invalidateQueries({ queryKey: ['inbox'] });
     void queryClient.invalidateQueries({ queryKey: ['poses'] });
     void queryClient.invalidateQueries({ queryKey: ['achievements'] });
+    void queryClient.invalidateQueries({ queryKey: ['pets'] });
   };
 }
 
@@ -600,6 +605,43 @@ export function useClaimAchievement() {
   const invalidateAll = useInvalidateAll();
   return useMutation({
     mutationFn: (achievementId: string) => claimAchievement(token as string, achievementId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function usePets() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['pets', token],
+    queryFn: () => fetchPets(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useAdoptPet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (templateId: string) => adoptPet(token as string, templateId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useEquipPet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (petId: string | null) => equipPet(token as string, petId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useRenamePet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ petId, nickname }: { petId: string; nickname: string }) =>
+      renamePet(token as string, petId, nickname),
     onSuccess: invalidateAll,
   });
 }

@@ -14,6 +14,7 @@ import type {
   HeroInventoryItem,
   HeroMessage,
   HeroMessageKind,
+  HeroPet,
   HeroStats,
   ItemTemplate,
   MissionStatus,
@@ -327,6 +328,13 @@ export interface GameRepository {
     fromTier: number,
     progress: number,
   ): Promise<boolean>;
+
+  // Acompanhantes
+  listHeroPets(heroId: string): Promise<HeroPet[]>;
+  addHeroPet(input: { heroId: string; templateId: string; adoptedAt: string }): Promise<HeroPet>;
+  /** Deixa só este acompanhante equipado; `null` guarda todos. */
+  equipHeroPet(heroId: string, petId: string | null): Promise<void>;
+  renameHeroPet(heroId: string, petId: string, nickname: string | null): Promise<void>;
 
   // Rankings
   listPlayerRankings(limit: number, offset: number): Promise<PlayerRankingEntry[]>;

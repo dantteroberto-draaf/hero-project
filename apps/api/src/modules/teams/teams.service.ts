@@ -1,5 +1,4 @@
 import {
-  calculateEffectiveStats,
   calculateTeamBattleHonorDeltas,
   calculateTeamBonuses,
   getTeamUpgradeCost,
@@ -16,6 +15,7 @@ import {
 } from '@hero/shared';
 import type { GameRepository } from '../../db/repository.js';
 import { recordAchievements } from '../achievements/achievements.service.js';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
 import { getActiveBoosterByType } from '../heroes/hero-state.service.js';
 
 export interface ResolvedTeamUpgradeView {
@@ -72,28 +72,12 @@ async function buildCombatantForHero(
   const hero = await repo.findHeroById(heroId);
   if (!hero) return null;
 
-  const [inventory, boosters] = await Promise.all([
-    repo.listHeroInventory(heroId),
-    repo.listHeroBoosters(heroId),
-  ]);
-  const skillsBooster = getActiveBoosterByType(boosters, 'skills', now);
-
-  const effective = calculateEffectiveStats({
-    baseStats: hero.stats,
-    equippedItems: inventory,
-    skillsBoosterPercent: skillsBooster?.bonusPercent ?? 0,
+  const boosters = await repo.listHeroBoosters(heroId);
+  const { combatant } = await loadHeroCombatProfile(repo, hero, {
+    skillsBoosterPercent: getActiveBoosterByType(boosters, 'skills', now)?.bonusPercent ?? 0,
     teamSkillsBonusPercent,
   });
-
-  return {
-    id: hero.id,
-    name: hero.name,
-    title: hero.title,
-    level: hero.level,
-    stats: effective.stats,
-    weaponDamage: effective.weaponDamage,
-    specialEffects: effective.specialEffects,
-  };
+  return combatant;
 }
 
 /**

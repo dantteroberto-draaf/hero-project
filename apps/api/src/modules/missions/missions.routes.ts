@@ -3,11 +3,9 @@ import {
   MAX_ENERGY,
   REGIONS,
   applyXpGain,
-  calculateEffectiveStats,
   calculatePveDropBonus,
   calculateSellPricePilas,
   estimateItemBasePilasValue,
-  extractVisualAssetKeys,
   getRegionById,
   getRegionUnlockLevel,
   rollScaledItemBonusStats,
@@ -17,7 +15,8 @@ import {
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
+import { bonusesOf, loadConsolidatedHero } from '../heroes/hero-state.service.js';
 import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { recordPatrolActivity } from '../patrol/patrol.service.js';
@@ -169,13 +168,11 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       throw new HttpError(404, 'MISSION_NOT_FOUND', 'Template da missão não encontrado.');
     }
 
-    const inventory = await repo.listHeroInventory(state.hero.id);
-    const effective = calculateEffectiveStats({
-      baseStats: state.hero.stats,
-      equippedItems: inventory,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
+    const { effective, combatant, pet } = await loadHeroCombatProfile(
+      repo,
+      state.hero,
+      bonusesOf(state),
+    );
 
     let won = true;
     let combatLog: CombatLog | null = null;
@@ -193,20 +190,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       ];
       const enemySuits = ['#7f1d1d', '#312e81', '#064e3b', '#581c87', '#1e293b'];
       combatLog = simulateCombat(
-        {
-          id: state.hero.id,
-          name: state.hero.name,
-          title: state.hero.title,
-          level: state.hero.level,
-          stats: effective.stats,
-          weaponDamage: effective.weaponDamage,
-          specialEffects: effective.specialEffects,
-          visual: {
-            poseId: state.hero.activePoseId,
-            avatarConfig: state.hero.avatarConfig,
-            equippedAssetKeys: extractVisualAssetKeys(inventory),
-          },
-        },
+        combatant,
         {
           id: `enemy:${template.id}`,
           name: enemy.name,
@@ -302,6 +286,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       missions_completed: 1,
       combat_missions_won: combatLog && won ? 1 : 0,
       items_dropped: droppedItem ? 1 : 0,
+      battles_with_pet: combatLog && pet ? 1 : 0,
     });
 
     return {

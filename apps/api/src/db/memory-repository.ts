@@ -19,6 +19,7 @@ import {
   type HeroBooster,
   type HeroInventoryItem,
   type HeroMessage,
+  type HeroPet,
   type ItemTemplate,
   type MissionTemplate,
   type Pose,
@@ -830,6 +831,7 @@ export function createMemoryRepository(): GameRepository {
   const duels: DuelRecord[] = [];
   const dailyPatrols = new Map<string, DailyPatrolRecord>();
   const heroMessages: HeroMessage[] = [];
+  const heroPets: HeroPet[] = [];
   const heroAchievements = new Map<string, HeroAchievementRecord>();
 
   const teams = new Map<string, Team>();
@@ -993,6 +995,37 @@ export function createMemoryRepository(): GameRepository {
   }
 
   return {
+    async listHeroPets(heroId) {
+      return heroPets.filter((pet) => pet.heroId === heroId).map((pet) => ({ ...pet }));
+    },
+
+    async addHeroPet({ heroId, templateId, adoptedAt }) {
+      if (heroPets.some((pet) => pet.heroId === heroId && pet.templateId === templateId)) {
+        throw new Error(`Hero already has pet: ${templateId}`);
+      }
+      const pet: HeroPet = {
+        id: randomUUID(),
+        heroId,
+        templateId,
+        nickname: null,
+        isEquipped: false,
+        adoptedAt,
+      };
+      heroPets.push(pet);
+      return { ...pet };
+    },
+
+    async equipHeroPet(heroId, petId) {
+      for (const pet of heroPets) {
+        if (pet.heroId === heroId) pet.isEquipped = pet.id === petId;
+      }
+    },
+
+    async renameHeroPet(heroId, petId, nickname) {
+      const pet = heroPets.find((p) => p.heroId === heroId && p.id === petId);
+      if (pet) pet.nickname = nickname;
+    },
+
     async listHeroAchievements(heroId) {
       return [...heroAchievements]
         .filter(([key]) => key.startsWith(`${heroId}:`))
@@ -1805,15 +1838,25 @@ export function createMemoryRepository(): GameRepository {
  * Popula 3 heróis rivais cômicos apenas no modo dev local (`npm run dev` sem Supabase),
  * garantindo que Duelos PvP e Rankings funcionem imediatamente.
  */
-/** Só no modo local: todo herói novo já nasce com dinheiro de sobra para testar a loja. */
+/**
+ * Só no modo local: todo herói novo já nasce com dinheiro de sobra para testar a loja e, se
+ * pedido (`npm run dev:local:60`), num nível alto para testar acompanhantes e regiões.
+ */
 export const DEV_WALLET = { pilas: 9999, churros: 9999 } as const;
 
-export function withDevWallet(repo: GameRepository): GameRepository {
+export function withDevWallet(repo: GameRepository, level = 1): GameRepository {
+  const boost = Math.round((level - 1) * 1.5);
   return {
     ...repo,
     async createHero(input) {
       const hero = await repo.createHero(input);
-      return repo.updateHero(hero.id, DEV_WALLET);
+      const stats = {
+        forca: hero.stats.forca + boost,
+        resistencia: hero.stats.resistencia + boost,
+        malandragem: hero.stats.malandragem + boost,
+        sorte: hero.stats.sorte + boost,
+      };
+      return repo.updateHero(hero.id, { ...DEV_WALLET, level, stats });
     },
   };
 }

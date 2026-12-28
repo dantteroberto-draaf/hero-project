@@ -4,6 +4,12 @@ import { createMemoryRepository, seedDevRivals, withDevWallet } from './db/memor
 
 const DEV_TOKEN_PATTERN = /^dev:([a-zA-Z0-9_-]{1,40})$/;
 
+/** Nível com que os heróis do modo local nascem (`local 60`). */
+function resolveDevHeroLevel(requested: string | undefined): number {
+  const level = Number(requested ?? 1);
+  return Number.isInteger(level) && level >= 1 && level <= 200 ? level : 1;
+}
+
 async function start(): Promise<void> {
   let dataSource: DataSource;
   try {
@@ -18,7 +24,7 @@ async function start(): Promise<void> {
     const repo = createMemoryRepository();
     await seedDevRivals(repo);
     app = await buildApp({
-      repository: withDevWallet(repo),
+      repository: withDevWallet(repo, resolveDevHeroLevel(process.argv[3])),
       devAuthMode: true,
       verifyToken: async (token) => {
         const match = DEV_TOKEN_PATTERN.exec(token);

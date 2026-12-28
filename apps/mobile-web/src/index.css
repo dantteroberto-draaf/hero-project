@@ -107,6 +107,17 @@ body,
   background: linear-gradient(#fff3a6 0 2px, #facc15 2px 8px, #d9920f 8px);
 }
 
+/* Respiração do acompanhante, em passos inteiros como o herói */
+@keyframes petIdle {
+  50% {
+    transform: translateY(-2%);
+  }
+}
+
+.pet-idle {
+  animation: petIdle 1.6s steps(2) infinite;
+}
+
 /* Barra da missão: mesmas 3 faixas chapadas do XP, com listras que andam enquanto roda */
 .mission-track {
   position: relative;
@@ -190,7 +201,8 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .hud-count-blink,
-  .mission-fill {
+  .mission-fill,
+  .pet-idle {
     animation: none;
   }
 }

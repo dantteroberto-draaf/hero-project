@@ -10,10 +10,8 @@ import {
   HERO_POSE_CATALOG,
   REVENGE_WINDOW_HOURS,
   STARTER_POSE_IDS,
-  calculateEffectiveStats,
   calculateMaxHp,
   calculateTeamBonuses,
-  extractVisualAssetKeys,
   getBrtDateString,
   simulateCombat,
   type AvatarConfig,
@@ -23,6 +21,7 @@ import { z } from 'zod';
 import { loadAchievementsState } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
+import { loadHeroCombatProfile } from './combat-profile.js';
 import {
   buildFullHeroPayload,
   consolidateHeroRecord,
@@ -173,27 +172,12 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
     // No ambiente dev com rivais semeados, cria 1 ataque passado de Dr. Taxa Extra para testar Revanche imediatamente.
     const devRival = await repo.findHeroByUserId('dev-rival-taxa');
     if (devRival && devRival.id !== hero.id) {
-      const rivalInventory = await repo.listHeroInventory(devRival.id);
-      const rivalEff = calculateEffectiveStats({
-        baseStats: devRival.stats,
-        equippedItems: rivalInventory,
+      const rival = await loadHeroCombatProfile(repo, devRival, {
         skillsBoosterPercent: 0,
+        teamSkillsBonusPercent: 0,
       });
       const sampleLog = simulateCombat(
-        {
-          id: devRival.id,
-          name: devRival.name,
-          title: devRival.title,
-          level: devRival.level,
-          stats: rivalEff.stats,
-          weaponDamage: rivalEff.weaponDamage,
-          specialEffects: rivalEff.specialEffects,
-          visual: {
-            poseId: devRival.activePoseId,
-            avatarConfig: devRival.avatarConfig,
-            equippedAssetKeys: extractVisualAssetKeys(rivalInventory),
-          },
-        },
+        rival.combatant,
         {
           id: hero.id,
           name: hero.name,
@@ -377,9 +361,8 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
       throw new HttpError(404, 'HERO_NOT_FOUND', 'Herói não encontrado.');
     }
 
-    const [viewerHero, inventory, boosters, rank, targetTeamMember] = await Promise.all([
+    const [viewerHero, boosters, rank, targetTeamMember] = await Promise.all([
       repo.findHeroByUserId(userId),
-      repo.listHeroInventory(targetHero.id),
       repo.listHeroBoosters(targetHero.id),
       repo.findHeroRank(targetHero.id),
       repo.findTeamMemberByHeroId(targetHero.id),
@@ -391,9 +374,7 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
     const targetTeamBonuses = calculateTeamBonuses(targetTeam);
 
     const skillsBooster = getActiveBoosterByType(boosters, 'skills', now);
-    const effectiveStats = calculateEffectiveStats({
-      baseStats: targetHero.stats,
-      equippedItems: inventory,
+    const { inventory, effective: effectiveStats, pet } = await loadHeroCombatProfile(repo, targetHero, {
       skillsBoosterPercent: skillsBooster?.bonusPercent ?? 0,
       teamSkillsBonusPercent: targetTeamBonuses.skillsBaseBonusPercent,
     });
@@ -423,6 +404,7 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
       rank,
       maxHp,
       effectiveStats,
+      equippedPet: pet ? { assetKey: pet.template.assetKey, name: pet.combatPet.name } : null,
       equippedItems: inventory.filter((item) => item.isEquipped),
       transmogItems: inventory.filter((item) => item.isTransmog),
       isOwnHero: viewerHero?.id === targetHero.id,

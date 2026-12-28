@@ -16,9 +16,11 @@ import type {
   HeroBooster,
   HeroInventoryItem,
   HeroMessage,
+  HeroPet,
   HeroPoseCatalogItem,
   HeroStats,
   MissionTemplate,
+  PetTemplate,
   Pose,
   ShopOffer,
   StatKey,
@@ -107,6 +109,7 @@ export interface FullHeroPayload {
     streak: number;
     bestStreak: number;
   };
+  equippedPet: { assetKey: string; name: string } | null;
   achievementsSummary: { claimableCount: number };
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
@@ -216,6 +219,7 @@ export interface PublicHeroProfileResponse {
   rank: number | null;
   maxHp: number;
   effectiveStats: EffectiveStatsDto;
+  equippedPet: { assetKey: string; name: string } | null;
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
   isOwnHero: boolean;
@@ -740,3 +744,29 @@ export const claimAchievement = (token: string, achievementId: string) =>
     token,
     method: 'POST',
   });
+
+export interface PetEntry {
+  template: PetTemplate;
+  effect: { name: string; description: string };
+  bonusStats: HeroStats;
+  owned: HeroPet | null;
+}
+
+export interface PetsResponse {
+  unlocked: boolean;
+  unlockLevel: number;
+  pilas: number;
+  pets: PetEntry[];
+}
+
+export const fetchPets = (token: string) => apiFetch<PetsResponse>('/pets', { token });
+
+export const adoptPet = (token: string, templateId: string) =>
+  apiFetch<PetsResponse>(`/pets/${templateId}/adopt`, { token, method: 'POST' });
+
+/** `null` guarda o acompanhante atual em casa. */
+export const equipPet = (token: string, petId: string | null) =>
+  apiFetch<PetsResponse>(petId ? `/pets/${petId}/equip` : '/pets/unequip', { token, method: 'POST' });
+
+export const renamePet = (token: string, petId: string, nickname: string) =>
+  apiFetch<PetsResponse>(`/pets/${petId}`, { token, method: 'PATCH', body: { nickname } });

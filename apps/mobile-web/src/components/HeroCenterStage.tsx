@@ -15,7 +15,8 @@ import {
   useUpdateHeroAppearance,
 } from '../hooks/useGameData';
 import type { FullHeroPayload } from '../services/api';
-import { HeroCanvas, resolveVisualItems } from './HeroCanvas';
+import { resolveVisualItems } from './HeroCanvas';
+import { HeroOnStage } from './HeroOnStage';
 import { HeroStatsPanel } from './HeroStatsPanel';
 import {
   ItemArtwork,
@@ -455,21 +456,22 @@ export function HeroCenterStage({
           )}
         </div>
 
-        <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-1 pb-0.5 sm:gap-2">
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+        <div className="relative flex min-h-0 w-full flex-1 items-end justify-center">
+          <div className="absolute left-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5">
             {LEFT_SLOTS.map(renderSlotTile)}
           </div>
 
           <div className="flex h-full min-h-0 flex-1 items-end justify-center">
-            <HeroCanvas
+            <HeroOnStage
+              pet={heroData.equippedPet}
               poseId={hero.activePoseId}
               avatarConfig={hero.avatarConfig}
               visualItems={visualItems}
-              className="h-[96%] max-h-[540px] min-h-[300px] w-auto max-w-full shrink-0"
+              className="h-full max-h-[600px] min-h-[300px]"
             />
           </div>
 
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+          <div className="absolute right-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5">
             {RIGHT_SLOTS.map(renderSlotTile)}
           </div>
         </div>

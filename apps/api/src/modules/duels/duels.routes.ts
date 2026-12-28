@@ -3,14 +3,14 @@ import {
   MAX_COURAGE,
   REVENGE_WINDOW_HOURS,
   calculateDuelRewards,
-  calculateEffectiveStats,
   calculateTeamBonuses,
-  extractVisualAssetKeys,
   simulateCombat,
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
 import {
+  bonusesOf,
   getActiveBoosterByType,
   loadConsolidatedHero,
 } from '../heroes/hero-state.service.js';
@@ -86,13 +86,10 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       }
     }
 
-    const [attackerInventory, defenderInventory, defenderBoosters, defenderTeamMember] =
-      await Promise.all([
-        repo.listHeroInventory(attacker.id),
-        repo.listHeroInventory(defender.id),
-        repo.listHeroBoosters(defender.id),
-        repo.findTeamMemberByHeroId(defender.id),
-      ]);
+    const [defenderBoosters, defenderTeamMember] = await Promise.all([
+      repo.listHeroBoosters(defender.id),
+      repo.findTeamMemberByHeroId(defender.id),
+    ]);
 
     const defenderTeam = defenderTeamMember
       ? await repo.findTeamById(defenderTeamMember.teamId)
@@ -100,51 +97,16 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
     const defenderTeamBonuses = calculateTeamBonuses(defenderTeam);
     const defenderSkillsBooster = getActiveBoosterByType(defenderBoosters, 'skills', now);
 
-    const attackerEffective = calculateEffectiveStats({
-      baseStats: attacker.stats,
-      equippedItems: attackerInventory,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
-    const defenderEffective = calculateEffectiveStats({
-      baseStats: defender.stats,
-      equippedItems: defenderInventory,
-      skillsBoosterPercent: defenderSkillsBooster?.bonusPercent ?? 0,
-      teamSkillsBonusPercent: defenderTeamBonuses.skillsBaseBonusPercent,
-    });
+    const [attackerProfile, defenderProfile] = await Promise.all([
+      loadHeroCombatProfile(repo, attacker, bonusesOf(state)),
+      loadHeroCombatProfile(repo, defender, {
+        skillsBoosterPercent: defenderSkillsBooster?.bonusPercent ?? 0,
+        teamSkillsBonusPercent: defenderTeamBonuses.skillsBaseBonusPercent,
+      }),
+    ]);
 
     const seed = `${attacker.id}:${defender.id}:${nowIso}`;
-    const combatLog = simulateCombat(
-      {
-        id: attacker.id,
-        name: attacker.name,
-        title: attacker.title,
-        level: attacker.level,
-        stats: attackerEffective.stats,
-        weaponDamage: attackerEffective.weaponDamage,
-        specialEffects: attackerEffective.specialEffects,
-        visual: {
-          poseId: attacker.activePoseId,
-          avatarConfig: attacker.avatarConfig,
-          equippedAssetKeys: extractVisualAssetKeys(attackerInventory),
-        },
-      },
-      {
-        id: defender.id,
-        name: defender.name,
-        title: defender.title,
-        level: defender.level,
-        stats: defenderEffective.stats,
-        weaponDamage: defenderEffective.weaponDamage,
-        specialEffects: defenderEffective.specialEffects,
-        visual: {
-          poseId: defender.activePoseId,
-          avatarConfig: defender.avatarConfig,
-          equippedAssetKeys: extractVisualAssetKeys(defenderInventory),
-        },
-      },
-      { seed },
-    );
+    const combatLog = simulateCombat(attackerProfile.combatant, defenderProfile.combatant, { seed });
 
     const attackerWon = combatLog.winnerId === attacker.id;
     const rewards = calculateDuelRewards({
@@ -190,6 +152,7 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       duels_fought: 1,
       duels_won: attackerWon ? 1 : 0,
       revenges_won: attackerWon && body.isRevenge ? 1 : 0,
+      battles_with_pet: attackerProfile.pet ? 1 : 0,
     });
     if (body.isRevenge) {
       await repo.markRevengeUsedOnMessages(attacker.id, defender.id);

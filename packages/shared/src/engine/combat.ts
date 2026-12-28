@@ -13,6 +13,8 @@ import type {
 } from '../types/duel.js';
 import type { HeroStats } from '../types/hero.js';
 import type { EquipmentSlot, HeroInventoryItem } from '../types/item.js';
+import { PET_EFFECTS } from '../constants/pets.js';
+import type { CombatPet, PetTurnEvent } from '../types/pet.js';
 import { calculateMaxHp } from './stats.js';
 
 export interface CombatantInput {
@@ -24,6 +26,7 @@ export interface CombatantInput {
   weaponDamage: number;
   specialEffects?: readonly string[];
   visual?: CombatantVisualSnapshot;
+  pet?: CombatPet;
 }
 
 /**
@@ -190,6 +193,7 @@ function toSnapshot(input: CombatantInput): CombatantSnapshot {
     stats: { ...input.stats },
     weaponDamage: Math.max(0, input.weaponDamage),
     ...(input.visual ? { visual: input.visual } : {}),
+    ...(input.pet ? { pet: input.pet } : {}),
   };
 }
 
@@ -227,6 +231,9 @@ export function simulateCombat(
       ? defender.specialEffects
       : ['bonus_damage_25pct'];
 
+  // Proteção deixada por acompanhantes: reduz só o próximo golpe recebido por cada lado
+  const guard = { attacker: 0, defender: 0 };
+
   const turns: CombatTurnEvent[] = [];
 
   for (let turn = 1; turn <= COMBAT_MAX_TURNS; turn += 1) {
@@ -247,6 +254,7 @@ export function simulateCombat(
     let damage = 0;
     let isCrit = false;
     let luckEffect: string | null = null;
+    let petEvent: PetTurnEvent | null = null;
     let onomatopoeia: string;
 
     if (isDodge) {
@@ -293,7 +301,49 @@ export function simulateCombat(
         }
       }
 
-      damage = Math.max(1, Math.round(rawDamage * (1 - mitigation)));
+      // Sem acompanhante não há sorteio extra: combates antigos continuam reproduzíveis
+      let extraHit = 0;
+      if (actor.pet && rng() < luckChance) {
+        const { name: petName, effectKey } = actor.pet;
+        petEvent = { effectKey, petName };
+        const side = isAttackerTurn ? 'attacker' : 'defender';
+        switch (effectKey) {
+          case 'mordida_tornozelo':
+            rawDamage *= PET_EFFECTS.mordida_tornozelo.damageMultiplier;
+            break;
+          case 'cruzou_na_frente':
+            if (isCrit) rawDamage *= PET_EFFECTS.cruzou_na_frente.critMultiplier;
+            else guard[side] = Math.max(guard[side], PET_EFFECTS.cruzou_na_frente.guard);
+            break;
+          case 'olhar_pidao': {
+            const healed = Math.min(
+              actor.maxHp - actorHp,
+              Math.round(actor.maxHp * PET_EFFECTS.olhar_pidao.healPercent),
+            );
+            actorHp += healed;
+            petEvent.heal = healed;
+            break;
+          }
+          case 'calma_absoluta':
+            guard[side] = Math.max(guard[side], PET_EFFECTS.calma_absoluta.guard);
+            break;
+          case 'grito_no_ouvido':
+            mitigation *= PET_EFFECTS.grito_no_ouvido.mitigationMultiplier;
+            break;
+          case 'rasante_na_laje':
+            extraHit = rawDamage * PET_EFFECTS.rasante_na_laje.extraHitPercent;
+            break;
+        }
+      }
+
+      const targetSide = isAttackerTurn ? 'defender' : 'attacker';
+      const taken = (1 - mitigation) * (1 - guard[targetSide]);
+      guard[targetSide] = 0;
+      damage = Math.max(1, Math.round(rawDamage * taken));
+      if (petEvent && extraHit > 0) {
+        petEvent.damage = Math.max(1, Math.round(extraHit * taken));
+        damage += petEvent.damage;
+      }
       targetHp = Math.max(0, targetHp - damage);
 
       if (isCrit) {
@@ -321,6 +371,7 @@ export function simulateCombat(
       isCrit,
       isDodge,
       luckEffect,
+      ...(petEvent ? { petEvent } : {}),
       onomatopoeia,
       attackerHpAfter: actorHp,
       defenderHpAfter: targetHp,

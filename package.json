@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "concurrently -n shared,api,web -c cyan,green,yellow \"npm run dev:shared\" \"npm run dev:api\" \"npm run dev:web\"",
     "dev:local": "concurrently -n shared,api,web -c cyan,green,yellow \"npm run dev:shared\" \"npm --workspace @hero/api run dev:local\" \"npm run dev:web\"",
+    "dev:local:60": "concurrently -n shared,api,web -c cyan,green,yellow \"npm run dev:shared\" \"npm --workspace @hero/api run dev:local:60\" \"npm run dev:web\"",
     "dev:supabase": "concurrently -n shared,api,web -c cyan,green,yellow \"npm run dev:shared\" \"npm --workspace @hero/api run dev:supabase\" \"npm run dev:web\"",
     "dev:shared": "npm --workspace @hero/shared run dev",
     "dev:api": "npm --workspace @hero/api run dev",

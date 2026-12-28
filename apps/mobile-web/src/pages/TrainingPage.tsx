@@ -8,7 +8,8 @@ import {
 } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
 import { useState } from 'react';
-import { HeroCanvas, resolveVisualItems } from '../components/HeroCanvas';
+import { resolveVisualItems } from '../components/HeroCanvas';
+import { HeroOnStage } from '../components/HeroOnStage';
 import { StatPixelIcon } from '../components/StatPixelIcon';
 import { useCountdown } from '../hooks/useCountdown';
 import { useClaimTraining, useStartTraining } from '../hooks/useGameData';
@@ -139,11 +140,12 @@ export function TrainingPage({ heroData }: TrainingPageProps) {
 
         {/* Center Hero */}
         <div className="col-span-4 flex h-full min-h-0 items-end justify-center pb-0.5">
-          <HeroCanvas
+          <HeroOnStage
+            pet={heroData.equippedPet}
             poseId={hero.activePoseId}
             avatarConfig={hero.avatarConfig}
             visualItems={visualItems}
-            className="h-[96%] max-h-[460px] min-h-[280px] w-auto max-w-full shrink-0"
+            className="h-full max-h-[600px] min-h-[280px]"
           />
         </div>
 

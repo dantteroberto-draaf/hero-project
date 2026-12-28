@@ -21,6 +21,7 @@ import {
   type HeroInventoryItem,
   type HeroMessage,
   type HeroMessageKind,
+  type HeroPet,
   type ItemTemplate,
   type MissionTemplate,
   type Pose,
@@ -441,6 +442,26 @@ function mapTeam(row: TeamRow): Team {
   };
 }
 
+interface HeroPetRow {
+  id: string;
+  hero_id: string;
+  template_id: string;
+  nickname: string | null;
+  is_equipped: boolean;
+  adopted_at: string;
+}
+
+function mapHeroPet(row: HeroPetRow): HeroPet {
+  return {
+    id: row.id,
+    heroId: row.hero_id,
+    templateId: row.template_id,
+    nickname: row.nickname,
+    isEquipped: row.is_equipped,
+    adoptedAt: row.adopted_at,
+  };
+}
+
 function throwIfError(error: { message: string } | null): void {
   if (error) {
     throw new Error(`Supabase error: ${error.message}`);
@@ -537,6 +558,52 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
       const { data, error } = await client.from('poses').select('*').order('id');
       throwIfError(error);
       return ((data ?? []) as PoseRow[]).map(mapPose);
+    },
+
+    async listHeroPets(heroId) {
+      const { data, error } = await client
+        .from('hero_pets')
+        .select('*')
+        .eq('hero_id', heroId)
+        .order('adopted_at');
+      throwIfError(error);
+      return ((data ?? []) as HeroPetRow[]).map(mapHeroPet);
+    },
+
+    async addHeroPet({ heroId, templateId, adoptedAt }) {
+      const { data, error } = await client
+        .from('hero_pets')
+        .insert({ hero_id: heroId, template_id: templateId, adopted_at: adoptedAt })
+        .select('*')
+        .single();
+      throwIfError(error);
+      return mapHeroPet(data as HeroPetRow);
+    },
+
+    async equipHeroPet(heroId, petId) {
+      // Primeiro guarda o atual: o índice único só aceita um equipado por herói
+      const { error } = await client
+        .from('hero_pets')
+        .update({ is_equipped: false })
+        .eq('hero_id', heroId)
+        .eq('is_equipped', true);
+      throwIfError(error);
+      if (!petId) return;
+      const { error: equipError } = await client
+        .from('hero_pets')
+        .update({ is_equipped: true })
+        .eq('hero_id', heroId)
+        .eq('id', petId);
+      throwIfError(equipError);
+    },
+
+    async renameHeroPet(heroId, petId, nickname) {
+      const { error } = await client
+        .from('hero_pets')
+        .update({ nickname })
+        .eq('hero_id', heroId)
+        .eq('id', petId);
+      throwIfError(error);
     },
 
     async listHeroAchievements(heroId) {

@@ -1,6 +1,7 @@
 import {
   BOOSTER_LABELS_PT,
   BOOSTER_TYPES,
+  PET_UNLOCK_LEVEL,
   type HeroInventoryItem,
 } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
@@ -11,6 +12,7 @@ import { ComicCoverModal } from '../components/ComicCoverModal';
 import { resolveVisualItems } from '../components/HeroCanvas';
 import { HeroCenterStage } from '../components/HeroCenterStage';
 import { ItemArtwork } from '../components/ItemGlyph';
+import { PetsModal } from '../components/PetsModal';
 import {
   useEquipItem,
   useInventory,
@@ -36,6 +38,7 @@ export function HeroPage({ heroData }: HeroPageProps) {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [petsOpen, setPetsOpen] = useState(false);
 
   useEffect(() => {
     setBioDraft(heroData.hero.bio ?? '');
@@ -95,14 +98,14 @@ export function HeroPage({ heroData }: HeroPageProps) {
   const rightPanel = (
     <div className="flex h-full min-h-0 flex-col gap-2">
       {/* Phase 2 Identity & Viral Actions */}
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
           onClick={() => setAppearanceOpen(true)}
           className="hq-button flex cursor-pointer items-center justify-center gap-1.5 bg-sky-400 py-1.5 text-[11px] xl:text-sm text-slate-950"
         >
           <UiIcon name="palette" />
-          Aparência & Poses
+          Aparência
         </button>
         <button
           type="button"
@@ -111,6 +114,14 @@ export function HeroPage({ heroData }: HeroPageProps) {
         >
           <UiIcon name="comic" />
           Capa de HQ
+        </button>
+        <button
+          type="button"
+          onClick={() => setPetsOpen(true)}
+          className="hq-button flex cursor-pointer items-center justify-center gap-1 bg-emerald-400 py-1.5 text-[11px] xl:text-sm text-slate-950"
+        >
+          <UiIcon name={heroData.hero.level >= PET_UNLOCK_LEVEL ? 'heart' : 'lock'} />
+          Bichos
         </button>
       </div>
 
@@ -298,6 +309,8 @@ export function HeroPage({ heroData }: HeroPageProps) {
           onClose={() => setAppearanceOpen(false)}
         />
       )}
+
+      {petsOpen && <PetsModal onClose={() => setPetsOpen(false)} />}
 
       {coverOpen && (
         <ComicCoverModal
