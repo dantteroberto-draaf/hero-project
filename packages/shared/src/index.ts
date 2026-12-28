@@ -7,5 +7,7 @@ export * from './types/duel.js';
 export * from './types/team.js';
 export * from './types/shop.js';
 export * from './types/phase2.js';
+export * from './types/achievement.js';
 export * from './constants/game.js';
+export * from './constants/achievements.js';
 export * from './engine/index.js';

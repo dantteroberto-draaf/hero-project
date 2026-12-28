@@ -16,6 +16,7 @@ import {
   type TeamBonuses,
   type TeamRole,
 } from '@hero/shared';
+import { loadAchievementsState } from '../achievements/achievements.service.js';
 import { loadHeroDailyPatrolState } from '../patrol/patrol.service.js';
 import type { GameRepository, HeroPatch } from '../../db/repository.js';
 import { HttpError } from '../http-error.js';
@@ -158,7 +159,7 @@ export async function buildFullHeroPayload(
   state: ConsolidatedHeroState,
   now: Date,
 ) {
-  const [inventory, unlockedPoseIds, activeMission, activeTraining, unreadMessagesCount, patrolState] =
+  const [inventory, unlockedPoseIds, activeMission, activeTraining, unreadMessagesCount, patrolState, achievements] =
     await Promise.all([
       repo.listHeroInventory(state.hero.id),
       repo.listHeroPoseIds(state.hero.id),
@@ -166,6 +167,7 @@ export async function buildFullHeroPayload(
       repo.findRunningTraining(state.hero.id),
       repo.countUnreadHeroMessages(state.hero.id),
       loadHeroDailyPatrolState(repo, state.hero, now),
+      loadAchievementsState(repo, state.hero),
     ]);
 
   const effective = calculateEffectiveStats({
@@ -219,6 +221,7 @@ export async function buildFullHeroPayload(
       streak: patrolState.streak,
       bestStreak: patrolState.bestStreak,
     },
+    achievementsSummary: { claimableCount: achievements.claimableCount },
     equippedItems: inventory.filter((item) => item.isEquipped),
     transmogItems: inventory.filter((item) => item.isTransmog),
     activeMission: activeMission

@@ -17,6 +17,7 @@ import {
   buyShopOffer,
   buyTeamUpgrade,
   cancelMission,
+  claimAchievement,
   cancelTeamBattleCheckIn,
   changeTeamMemberRole,
   checkInTeamBattle,
@@ -29,6 +30,7 @@ import {
   deleteInboxMessage,
   donateToTeam,
   equipInventoryItem,
+  fetchAchievements,
   fetchBoosters,
   fetchDuelOpponents,
   fetchHeroPoses,
@@ -188,6 +190,7 @@ function useInvalidateAll() {
     void queryClient.invalidateQueries({ queryKey: ['patrol'] });
     void queryClient.invalidateQueries({ queryKey: ['inbox'] });
     void queryClient.invalidateQueries({ queryKey: ['poses'] });
+    void queryClient.invalidateQueries({ queryKey: ['achievements'] });
   };
 }
 
@@ -579,6 +582,24 @@ export function useUpdateHeroAppearance() {
   return useMutation({
     mutationFn: (payload: UpdateHeroAppearanceInput) =>
       updateHeroAppearance(token as string, payload),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useAchievements() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['achievements', token],
+    queryFn: () => fetchAchievements(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useClaimAchievement() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (achievementId: string) => claimAchievement(token as string, achievementId),
     onSuccess: invalidateAll,
   });
 }

@@ -1,4 +1,7 @@
 import type {
+  AchievementCategoryId,
+  AchievementReward,
+  AchievementsState,
   ActiveMission,
   ActiveTraining,
   BoosterCatalogEntry,
@@ -104,6 +107,7 @@ export interface FullHeroPayload {
     streak: number;
     bestStreak: number;
   };
+  achievementsSummary: { claimableCount: number };
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
   activeMission: ActiveMissionWithTimer | null;
@@ -715,3 +719,24 @@ export const deleteInboxMessage = (token: string, messageId: string) =>
 
 export const fetchDuelById = (token: string, duelId: string) =>
   apiFetch<{ duel: DuelRecord }>(`/duels/${duelId}`, { token });
+
+export interface AchievementsResponse extends AchievementsState {
+  categories: { id: AchievementCategoryId; label: string }[];
+}
+
+export interface ClaimAchievementResponse extends AchievementsState {
+  achievementId: string;
+  tier: number;
+  reward: AchievementReward;
+  levelsGained: number;
+  hero: Hero;
+}
+
+export const fetchAchievements = (token: string) =>
+  apiFetch<AchievementsResponse>('/achievements', { token });
+
+export const claimAchievement = (token: string, achievementId: string) =>
+  apiFetch<ClaimAchievementResponse>(`/achievements/${achievementId}/claim`, {
+    token,
+    method: 'POST',
+  });

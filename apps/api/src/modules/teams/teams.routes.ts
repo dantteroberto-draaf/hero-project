@@ -13,6 +13,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 import { buildMyTeamPayload, resolveDueTeamBattles } from './teams.service.js';
@@ -530,6 +531,8 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
         donatedChurros: member.donatedChurros + body.churros,
       }),
     ]);
+
+    await recordAchievements(repo, state.hero.id, { pilas_donated: body.pilas });
 
     const parts: string[] = [];
     if (body.pilas > 0) parts.push(`${body.pilas} Pilas`);

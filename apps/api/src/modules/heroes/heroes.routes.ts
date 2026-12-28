@@ -1,4 +1,5 @@
 import {
+  ACHIEVEMENT_TITLES,
   AVATAR_BEARD_STYLES,
   AVATAR_EAR_STYLES,
   AVATAR_EYEBROW_STYLES,
@@ -19,6 +20,7 @@ import {
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { loadAchievementsState } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 import {
@@ -111,6 +113,14 @@ const updateAppearanceSchema = z.object({
     .optional(),
 });
 
+function lockedTitle(title: string): HttpError {
+  return new HttpError(
+    403,
+    'TITLE_LOCKED',
+    `O título "${title}" é exclusivo de quem resgatou a conquista correspondente.`,
+  );
+}
+
 export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) => {
   fastify.get('/me/hero', { preHandler: ctx.requireAuth }, async (request) => {
     const userId = getAuthUserId(request);
@@ -137,6 +147,8 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
     if (existingName) {
       throw new HttpError(409, 'HERO_NAME_TAKEN', 'Já existe um herói com este nome.');
     }
+
+    if (body.title && ACHIEVEMENT_TITLES.includes(body.title)) throw lockedTitle(body.title);
 
     const hero = await repo.createHero({
       userId,
@@ -245,6 +257,11 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
     const now = ctx.now();
 
     const state = await loadConsolidatedHero(repo, userId, now);
+    if (body.title && body.title !== state.hero.title && ACHIEVEMENT_TITLES.includes(body.title)) {
+      const { unlockedTitles } = await loadAchievementsState(repo, state.hero);
+      if (!unlockedTitles.includes(body.title)) throw lockedTitle(body.title);
+    }
+
     const nextAvatarConfig: AvatarConfig = {
       ...state.hero.avatarConfig,
       ...(body.avatarConfig ?? {}),

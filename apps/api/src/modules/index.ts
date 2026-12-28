@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { achievementsRoutes } from './achievements/achievements.routes.js';
 import { boostersRoutes } from './boosters/boosters.routes.js';
 import { duelsRoutes } from './duels/duels.routes.js';
 import { healthRoutes } from './health/health.routes.js';
@@ -28,4 +29,5 @@ export const registerModules: FastifyPluginAsync<ApiContext> = async (fastify, c
   await fastify.register(teamsRoutes, ctx);
   await fastify.register(patrolRoutes, ctx);
   await fastify.register(inboxRoutes, ctx);
+  await fastify.register(achievementsRoutes, ctx);
 };

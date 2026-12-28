@@ -539,6 +539,55 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
       return ((data ?? []) as PoseRow[]).map(mapPose);
     },
 
+    async listHeroAchievements(heroId) {
+      const { data, error } = await client
+        .from('hero_achievements')
+        .select('achievement_id, progress, claimed_tier')
+        .eq('hero_id', heroId);
+      throwIfError(error);
+      const rows = (data ?? []) as Array<{
+        achievement_id: string;
+        progress: number | string;
+        claimed_tier: number;
+      }>;
+      return rows.map((row) => ({
+        achievementId: row.achievement_id,
+        progress: Number(row.progress),
+        claimedTier: row.claimed_tier,
+      }));
+    },
+
+    async addHeroAchievementProgress(heroId, increments) {
+      // Soma no banco (função SQL), para duas ações simultâneas não perderem contagem
+      for (const { achievementId, amount } of increments) {
+        const { error } = await client.rpc('add_hero_achievement_progress', {
+          p_hero_id: heroId,
+          p_achievement_id: achievementId,
+          p_amount: Math.max(0, Math.floor(amount)),
+        });
+        throwIfError(error);
+      }
+    },
+
+    async claimHeroAchievementTier(heroId, achievementId, fromTier, progress) {
+      const { error: seedError } = await client
+        .from('hero_achievements')
+        .upsert(
+          { hero_id: heroId, achievement_id: achievementId },
+          { onConflict: 'hero_id,achievement_id', ignoreDuplicates: true },
+        );
+      throwIfError(seedError);
+      const { data, error } = await client
+        .from('hero_achievements')
+        .update({ claimed_tier: fromTier + 1, progress, claimed_at: new Date().toISOString() })
+        .eq('hero_id', heroId)
+        .eq('achievement_id', achievementId)
+        .eq('claimed_tier', fromTier)
+        .select('achievement_id');
+      throwIfError(error);
+      return (data ?? []).length === 1;
+    },
+
     async listHeroPoseIds(heroId) {
       const { data, error } = await client
         .from('hero_poses')

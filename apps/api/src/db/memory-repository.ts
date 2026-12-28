@@ -15,6 +15,7 @@ import {
   type DailyPatrolRecord,
   type DuelRecord,
   type Hero,
+  type HeroAchievementRecord,
   type HeroBooster,
   type HeroInventoryItem,
   type HeroMessage,
@@ -829,6 +830,7 @@ export function createMemoryRepository(): GameRepository {
   const duels: DuelRecord[] = [];
   const dailyPatrols = new Map<string, DailyPatrolRecord>();
   const heroMessages: HeroMessage[] = [];
+  const heroAchievements = new Map<string, HeroAchievementRecord>();
 
   const teams = new Map<string, Team>();
   const teamMembers = new Map<string, {
@@ -983,7 +985,34 @@ export function createMemoryRepository(): GameRepository {
     };
   }
 
+  function achievementRecord(heroId: string, achievementId: string): HeroAchievementRecord {
+    const key = `${heroId}:${achievementId}`;
+    const record = heroAchievements.get(key) ?? { achievementId, progress: 0, claimedTier: 0 };
+    heroAchievements.set(key, record);
+    return record;
+  }
+
   return {
+    async listHeroAchievements(heroId) {
+      return [...heroAchievements]
+        .filter(([key]) => key.startsWith(`${heroId}:`))
+        .map(([, record]) => ({ ...record }));
+    },
+
+    async addHeroAchievementProgress(heroId, increments) {
+      for (const { achievementId, amount } of increments) {
+        achievementRecord(heroId, achievementId).progress += Math.max(0, Math.floor(amount));
+      }
+    },
+
+    async claimHeroAchievementTier(heroId, achievementId, fromTier, progress) {
+      const record = achievementRecord(heroId, achievementId);
+      if (record.claimedTier !== fromTier) return false;
+      record.claimedTier = fromTier + 1;
+      record.progress = Math.max(record.progress, progress);
+      return true;
+    },
+
     async findHeroByUserId(userId) {
       for (const hero of heroes.values()) {
         if (hero.userId === userId) return cloneHero(hero);

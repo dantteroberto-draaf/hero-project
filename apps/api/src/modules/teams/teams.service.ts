@@ -15,6 +15,7 @@ import {
   type TeamRole,
 } from '@hero/shared';
 import type { GameRepository } from '../../db/repository.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { getActiveBoosterByType } from '../heroes/hero-state.service.js';
 
 export interface ResolvedTeamUpgradeView {
@@ -205,6 +206,10 @@ export async function resolveDueTeamBattles(
       const teamWon = isAtk ? attackerWon : !attackerWon;
       const opponentTeamName = isAtk ? defenderTeam.name : attackerTeam.name;
       const honorDelta = isAtk ? deltas.attackerHonorDelta : deltas.defenderHonorDelta;
+      await recordAchievements(repo, p.heroId, {
+        team_battles_fought: 1,
+        team_battles_won: teamWon ? 1 : 0,
+      });
       await repo.createHeroMessage({
         heroId: p.heroId,
         kind: 'team_battle',

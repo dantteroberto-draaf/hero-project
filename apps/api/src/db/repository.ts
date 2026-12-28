@@ -9,6 +9,7 @@ import type {
   DailyPatrolRecord,
   DuelRecord,
   Hero,
+  HeroAchievementRecord,
   HeroBooster,
   HeroInventoryItem,
   HeroMessage,
@@ -308,6 +309,24 @@ export interface GameRepository {
   markAllHeroMessagesRead(heroId: string): Promise<void>;
   deleteHeroMessage(heroId: string, messageId: string): Promise<void>;
   markRevengeUsedOnMessages(heroId: string, attackerId: string): Promise<void>;
+
+  // Conquistas
+  listHeroAchievements(heroId: string): Promise<HeroAchievementRecord[]>;
+  /** Soma `amount` ao contador de cada conquista. */
+  addHeroAchievementProgress(
+    heroId: string,
+    increments: readonly { achievementId: string; amount: number }[],
+  ): Promise<void>;
+  /**
+   * Avança o tier resgatado de `fromTier` para `fromTier + 1`, guardando o progresso visto.
+   * Devolve `false` se outro resgate chegou antes (evita recompensa em dobro).
+   */
+  claimHeroAchievementTier(
+    heroId: string,
+    achievementId: string,
+    fromTier: number,
+    progress: number,
+  ): Promise<boolean>;
 
   // Rankings
   listPlayerRankings(limit: number, offset: number): Promise<PlayerRankingEntry[]>;

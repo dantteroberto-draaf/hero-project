@@ -7,6 +7,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
@@ -102,6 +103,7 @@ export const trainingRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
 
     await repo.updateActiveTraining(activeTraining.id, { status: 'claimed' });
     await recordPatrolActivity(repo, state.hero.id, 'training', now);
+    await recordAchievements(repo, state.hero.id, { trainings_completed: 1 });
 
     return {
       statTarget: target,

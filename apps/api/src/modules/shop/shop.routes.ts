@@ -10,6 +10,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 
@@ -164,6 +165,8 @@ export const shopRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) =
       acquiredAt: now.toISOString(),
     });
 
+    await recordAchievements(repo, hero.id, { items_bought: 1, pilas_spent: offer.pricePilas });
+
     return {
       purchasedItem,
       offerId: offer.id,
@@ -198,6 +201,8 @@ export const shopRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) =
     const updatedHero = await repo.updateHero(hero.id, {
       pilas: hero.pilas + pilasEarned,
     });
+
+    await recordAchievements(repo, hero.id, { items_sold: 1 });
 
     return {
       soldItemId: item.id,

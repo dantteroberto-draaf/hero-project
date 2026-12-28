@@ -14,6 +14,7 @@ import {
   getActiveBoosterByType,
   loadConsolidatedHero,
 } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
@@ -185,6 +186,11 @@ export const duelsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
     });
 
     await recordPatrolActivity(repo, attacker.id, 'duels', now);
+    await recordAchievements(repo, attacker.id, {
+      duels_fought: 1,
+      duels_won: attackerWon ? 1 : 0,
+      revenges_won: attackerWon && body.isRevenge ? 1 : 0,
+    });
     if (body.isRevenge) {
       await repo.markRevengeUsedOnMessages(attacker.id, defender.id);
     }
