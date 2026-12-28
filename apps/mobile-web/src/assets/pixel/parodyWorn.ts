@@ -4,7 +4,7 @@ import { COPPER, NIGHT } from './parodySuits';
 import { PIXEL_INK, buildColorRamp5, type PixelPainter, type Point2D } from './pixelPainter';
 import { boxRelief, discRelief, polyRelief, relief, strokeRelief, tint, toPoints, type Pt } from './reliefKit';
 import { drawLimb, drawLock } from './spriteShapes';
-import type { FootPoint } from './wornItemPixelSprites';
+import type { BootCuff, FootPoint } from './wornItemPixelSprites';
 
 /** Paródias heroicas vestidas (192×256): cabeças, capas, cintos, armas e botas da migration 011. */
 
@@ -270,8 +270,9 @@ function plungerTip(p: PixelPainter, tip: Point2D, d: Point2D) {
 export const PARODY_WEAPONS: Readonly<Record<string, (frame: WeaponFrame) => void>> = {
   // Calota cromada com raios, porcas e estrela de cubo
   weapon_calota_caminhao: ({ p, hand, dir }) => {
-    const cx = hand.x + dir.x * 17;
-    const cy = hand.y + dir.y * 17;
+    // Escudo preso no antebraço: a mão fica escondida atrás dele
+    const cx = hand.x + dir.x * 5;
+    const cy = hand.y + dir.y * 5;
     discRelief(p, IRON, cx, cy, 25, 25, { depth: 2 });
     discRelief(p, STEEL, cx, cy, 23, 23, { depth: 4, gloss: true });
     p.ellipse(cx, cy, 17, 17, IRON.sh);
@@ -360,18 +361,17 @@ function sole(p: PixelPainter, at: FootPoint, down: number, height: number, hi: 
 export const PARODY_BOOTS: Readonly<Record<string, (p: PixelPainter, at: FootPoint) => void>> = {
   // Ferro fundido com frestas em brasa, grelha na frente e labareda no cano
   boots_propulsoras_churrasqueira: (p, at) => {
-    for (const [out, h, w] of [[-6, -34, 8], [0, -39, 9], [6, -33, 8]] as const) {
-      drawLock(p, at(out, -20), at(out + 2, -28), at(out - 1, h), w, FABRIC.orange, { belly: 0.9, tip: 1 });
-    }
-    drawLock(p, at(0, -20), at(1, -25), at(0, -31), 6, GOLD, { belly: 0.9, tip: 1 });
-    drawLimb(p, [at(0, -17), at(0.6, 1)], 10, 9.6, IRON, null);
+    drawLimb(p, [at(0, -17), at(0.6, 1)], 12.6, 10, IRON, null);
     drawLimb(p, [at(-2, 4), at(9, 4.6)], 7.8, 6.8, IRON);
-    // Borda superior e rebites
-    drawLimb(p, [at(-9, -20), at(9, -20)], 2.4, 2.4, STEEL);
-    for (const down of [-14, -9, -4]) {
-      p.hline(at(-5, 0).x, at(5, 0).x, at(0, down).y, '#7c1d12');
-      p.hline(at(-5, 0).x, at(5, 0).x, at(0, down + 1).y, '#ff8a1f');
-      p.hline(at(-3, 0).x, at(3, 0).x, at(0, down + 2).y, '#ffe45c');
+    // Frestas em brasa, curvadas em volta do cano
+    for (const down of [-9, -4]) {
+      for (let out = -7; out <= 7; out += 1) {
+        const q = at(out, down);
+        const y = q.y + Math.round(2 * Math.sqrt(1 - (out / 8) ** 2));
+        p.px(q.x, y, '#7c1d12');
+        p.px(q.x, y + 1, '#ff8a1f');
+        if (Math.abs(out) < 5) p.px(q.x, y + 2, '#ffe45c');
+      }
     }
     // Biqueira de grelha
     for (const out of [3, 6, 9, 12]) p.vline(at(out, 0).x, at(0, 1).y, at(0, 8).y, out % 2 ? '#ff8a1f' : IRON.dk);
@@ -381,19 +381,52 @@ export const PARODY_BOOTS: Readonly<Record<string, (p: PixelPainter, at: FootPoi
   // Galocha vermelha lustrosa de cano alto, com escapamento e listra de corrida
   boots_supersonicas_vermelhas: (p, at) => {
     // Escapamento cromado por fora
-    strokeRelief(p, STEEL, [pt(at(11, -18)), pt(at(12, -4))], 2.6, { gloss: true });
-    const pipe = at(11, -21);
+    strokeRelief(p, STEEL, [pt(at(13, -17)), pt(at(13, -4))], 2.6, { gloss: true });
+    const pipe = at(13, -20);
     p.ellipse(pipe.x, pipe.y, 3, 2, PIXEL_INK);
-    drawLimb(p, [at(0, -21), at(0.4, 1)], 10.4, 9.4, RED, null);
+    drawLimb(p, [at(0, -21), at(0.4, 1)], 12, 9.6, RED, null);
     drawLimb(p, [at(-2, 4), at(9.4, 4.4)], 8, 7, RED, null);
-    // Boca do cano
-    drawLimb(p, [at(-9.4, -25), at(9.4, -25)], 2.8, 2.8, WHITE);
     // Listra branca e brilho de borracha
-    p.poly([at(-9, -12), at(9, -16), at(9, -11), at(-9, -7)], WHITE.base);
-    p.poly([at(-9, -5), at(9, -9), at(9, -7), at(-9, -3)], GOLD.base);
-    p.line(at(-5, 0).x, at(0, -21).y, at(-5, 0).x, at(0, -14).y, RED.spec, 0);
+    p.poly([at(-11, -11), at(11, -15), at(10, -10), at(-10, -6)], WHITE.base);
+    p.poly([at(-9, -4), at(9, -8), at(9, -6), at(-9, -2)], GOLD.base);
+    p.line(at(-6, -17).x, at(0, -17).y, at(-6, -13).x, at(0, -13).y, RED.spec, 0);
     p.ellipse(at(8, 0).x, at(0, 1).y, 2.6, 1.4, RED.spec);
     sole(p, at, 9, 5, GOLD.spec, GOLD.sh);
     for (const out of [-7, -2, 3, 8, 13]) p.vline(at(out, 0).x, at(0, 11).y, at(0, 13).y, GOLD.dk);
   },
+};
+
+/* ===================== Bocas de cano ===================== */
+
+type FlameTip = readonly [out: number, height: number, width: number];
+
+/** Labaredas pontudas nascendo da boca do cano; `bow` curva a base para a frente ou para trás. */
+function fireRing(p: PixelPainter, at: FootPoint, top: number, rx: number, bow: number, tips: readonly FlameTip[]) {
+  for (let out = -rx; out <= rx; out += 1) {
+    let h = 0;
+    for (const [c, height, w] of tips) h = Math.max(h, height * (1 - Math.min(1, Math.abs(out - c) / w)) ** 0.8);
+    if (h < 1) continue;
+    const base = at(0, top).y + Math.round(bow * Math.sqrt(1 - (out / rx) ** 2));
+    for (let k = 0; k <= h; k += 1) {
+      const t = k / h;
+      const tone = t < 0.34 ? GOLD.hi : t < 0.52 ? GOLD.base : t < 0.8 ? FABRIC.orange.base : RED.base;
+      // A chama ondula conforme sobe e segue a inclinação da canela
+      p.px(at(out, top - k).x + Math.round(Math.sin(k * 0.45 + out * 0.2) * 1.1), base - k, tone);
+    }
+  }
+}
+
+export const PARODY_CUFFS: Readonly<Record<string, BootCuff>> = {
+  // O fogo sobe de dentro do cano e abraça a canela; na frente só escapam línguas baixas
+  boots_propulsoras_churrasqueira: {
+    top: -21,
+    rx: 14,
+    ry: 4,
+    tone: STEEL,
+    rim: 4,
+    behind: (p, at) =>
+      fireRing(p, at, -21, 15, -3, [[-13, 17, 5], [-7, 26, 6], [0, 20, 6], [7, 24, 6], [13, 18, 5]]),
+    front: (p, at) => fireRing(p, at, -21, 14, 4, [[-11, 9, 4], [-4, 6, 4], [3, 8, 4], [10, 10, 4.5]]),
+  },
+  boots_supersonicas_vermelhas: { top: -25, rx: 13, ry: 4, tone: WHITE, rim: 5 },
 };

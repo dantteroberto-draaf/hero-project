@@ -17,7 +17,7 @@ import {
   drawPajamaShort192,
   drawPajamaTank192,
   getArmRadii,
-  isFlatWeapon,
+  getGripStyle,
   isGripping,
   resolveHeroSkeleton192,
 } from '../assets/pixel/heroPixelSprites';
@@ -26,6 +26,7 @@ import { drawSuitSleeve192, drawWornSuit192 } from '../assets/pixel/suitSprites'
 import { drawWornBelt192 } from '../assets/pixel/beltSprites';
 import {
   drawWornBoots192,
+  drawWornBootsBehind192,
   drawWornCape192,
   drawWornHead192,
   drawWornWeapon192,
@@ -138,6 +139,11 @@ export function HeroCanvas({
       drawWornCape192(canvas, sk, capeKey);
     }
 
+    // Fundo do cano das botas: a perna entra nele
+    if (bootsKey) {
+      drawWornBootsBehind192(canvas, sk, bootsKey);
+    }
+
     // 3. Cabelo traseiro
     const hairBackBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
     drawHairBack192(hairBackBuf, sk, avatarConfig.hairStyle, ramps.hair, ramps.short);
@@ -204,7 +210,7 @@ export function HeroCanvas({
       }
     }
 
-    // 9. Botas / Sandálias
+    // 9. Frente das botas / sandálias
     if (bootsKey) {
       drawWornBoots192(canvas, sk, bootsKey);
     }
@@ -216,10 +222,10 @@ export function HeroCanvas({
 
     // 11. Palma atrás do cabo, arma no meio, dedos e polegar por cima
     if (heldWeaponKey) {
-      const flat = isFlatWeapon(heldWeaponKey);
-      drawGripBehindWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+      const style = getGripStyle(heldWeaponKey);
+      drawGripBehindWeapon192(canvas, sk, ramps.skin, armRadii.hand, style);
       drawWornWeapon192(canvas, sk, heldWeaponKey);
-      drawGripOverWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+      drawGripOverWeapon192(canvas, sk, ramps.skin, armRadii.hand, style);
     }
 
     return canvas.compileRuns();

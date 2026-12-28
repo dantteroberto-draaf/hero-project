@@ -315,128 +315,104 @@ const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
   },
 };
 
+/** Cabo que passa pela mão: `back` pixels para o pé da arma e `front` para a ponta. */
+function gripAt(hand: Point2D, tilt: Point2D, back: number, front: number): WeaponGrip {
+  const len = Math.hypot(tilt.x, tilt.y) || 1;
+  const d = { x: tilt.x / len, y: tilt.y / len };
+  return {
+    mode: 'one_hand',
+    handleStart: { x: hand.x - d.x * back, y: hand.y - d.y * back },
+    handleEnd: { x: hand.x + d.x * front, y: hand.y + d.y * front },
+    primaryHand: hand,
+    headAtEnd: true,
+  };
+}
+
+/**
+ * Poses com arma. O cabo cruza a palma: quando ele fica em pé, o antebraço vem quase deitado;
+ * com o braço solto, a mão segura perto do pé do cabo e a arma pende para fora.
+ */
 const ARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
   maos_na_cintura: {
     ...UNARMED_SKELETONS_192.maos_na_cintura,
-    rElbow: { x: 140, y: 126 },
-    rHand: { x: 148, y: 144 },
+    rElbow: { x: 138, y: 131 },
+    rHand: { x: 161, y: 119 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 142, y: 188 },
-      handleEnd: { x: 156, y: 84 },
-      primaryHand: { x: 148, y: 144 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 119 }, { x: 0.07, y: -1 }, 48, 58),
   },
   bracos_cruzados: {
     ...UNARMED_SKELETONS_192.bracos_cruzados,
     crossedArms: false,
-    lElbow: { x: 58, y: 132 },
-    lHand: { x: 104, y: 134 },
-    leftHandPose: 'hip',
-    rElbow: { x: 146, y: 124 },
-    rHand: { x: 134, y: 100 },
+    lElbow: { x: 56, y: 131 },
+    lHand: { x: 100, y: 136 },
+    leftHandPose: 'fist_side',
+    rElbow: { x: 140, y: 131 },
+    rHand: { x: 158, y: 111 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 121, y: 127 },
-      handleEnd: { x: 157, y: 50 },
-      primaryHand: { x: 134, y: 100 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 158, y: 111 }, { x: 0.12, y: -1 }, 36, 54),
   },
   postura_lateral: {
     ...UNARMED_SKELETONS_192.postura_lateral,
-    lElbow: { x: 54, y: 131 },
-    lHand: { x: 48, y: 154 },
+    lElbow: { x: 50, y: 131 },
+    lHand: { x: 52, y: 161 },
     frontLeftHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 60, y: 118 },
-      handleEnd: { x: 32, y: 202 },
-      primaryHand: { x: 48, y: 154 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 52, y: 161 }, { x: -0.5, y: 0.866 }, 16, 42),
   },
   pouso_heroi: {
     ...UNARMED_SKELETONS_192.pouso_heroi,
-    rElbow: { x: 144, y: 164 },
-    rHand: { x: 156, y: 142 },
+    rElbow: { x: 142, y: 166 },
+    rHand: { x: 161, y: 149 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 150, y: 184 },
-      handleEnd: { x: 162, y: 98 },
-      primaryHand: { x: 156, y: 142 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 149 }, { x: 0.07, y: -1 }, 42, 50),
   },
   postura_poder: {
     ...UNARMED_SKELETONS_192.postura_poder,
-    rElbow: { x: 142, y: 124 },
-    rHand: { x: 144, y: 144 },
+    rElbow: { x: 138, y: 128 },
+    rHand: { x: 161, y: 126 },
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 136, y: 184 },
-      handleEnd: { x: 154, y: 86 },
-      primaryHand: { x: 144, y: 144 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 126 }, { x: 0.08, y: -1 }, 44, 58),
   },
   punho_erguido: {
     ...UNARMED_SKELETONS_192.punho_erguido,
-    lElbow: { x: 46, y: 122 },
-    lHand: { x: 52, y: 90 },
+    lElbow: { x: 48, y: 124 },
+    lHand: { x: 31, y: 97 },
     frontLeftHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 67, y: 126 },
-      handleEnd: { x: 35, y: 48 },
-      primaryHand: { x: 52, y: 90 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 31, y: 97 }, { x: 0.2, y: -1 }, 38, 54),
   },
   disparo_teia: {
     ...UNARMED_SKELETONS_192.disparo_teia,
-    lElbow: { x: 56, y: 130 },
-    lHand: { x: 72, y: 128 },
-    rElbow: { x: 132, y: 120 },
-    rHand: { x: 110, y: 112 },
+    lElbow: { x: 50, y: 128 },
+    lHand: { x: 76, y: 135 },
+    rElbow: { x: 146, y: 124 },
+    rHand: { x: 118, y: 114 },
     frontLeftHand: false,
     frontRightHand: false,
     weaponGrip: {
+      ...gripAt({ x: 118, y: 114 }, { x: 2, y: -1 }, 76, 44),
       mode: 'two_hand',
-      handleStart: { x: 44, y: 140 },
-      handleEnd: { x: 156, y: 84 },
-      primaryHand: { x: 110, y: 112 },
-      secondaryHand: { x: 72, y: 128 },
-      headAtEnd: true,
+      secondaryHand: { x: 76, y: 135 },
     },
   },
   levitacao_heroica: {
     ...UNARMED_SKELETONS_192.levitacao_heroica,
-    rHand: { x: 148, y: 108 },
+    rElbow: { x: 140, y: 128 },
+    rHand: { x: 160, y: 112 },
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 140, y: 140 },
-      handleEnd: { x: 158, y: 56 },
-      primaryHand: { x: 148, y: 108 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 160, y: 112 }, { x: 0.09, y: -1 }, 36, 54),
   },
 };
 
 export const HERO_SKELETONS_192 = UNARMED_SKELETONS_192;
 
-/** Armas chatas (chinelo, calota) são pinçadas entre polegar e dedos, sem cabo para abraçar. */
-export function isFlatWeapon(weaponKey: string | null): boolean {
-  return Boolean(weaponKey && /chinelo|calota/.test(weaponKey));
+export type GripStyle = 'handle' | 'pinch' | 'shield';
+
+/** Cabo é abraçado; chinelo é pinçado entre polegar e dedos; calota vai presa no braço. */
+export function getGripStyle(weaponKey: string): GripStyle {
+  if (weaponKey.includes('calota')) return 'shield';
+  return weaponKey.includes('chinelo') ? 'pinch' : 'handle';
 }
 
 /** O chinelo não tem cabo para duas mãos: no lançador, ele vai na mão erguida, pronto p/ arremesso. */
@@ -480,7 +456,7 @@ export function resolveHeroSkeleton192(
     poseId in UNARMED_SKELETONS_192 ? (poseId as HeroPoseId) : 'maos_na_cintura';
   if (!heldWeaponKey) return UNARMED_SKELETONS_192[key];
   if (key === 'disparo_teia' && heldWeaponKey.includes('arco')) return ARCHER_LAUNCHER;
-  if (key === 'disparo_teia' && isFlatWeapon(heldWeaponKey)) return FLAT_WEAPON_LAUNCHER;
+  if (key === 'disparo_teia' && getGripStyle(heldWeaponKey) !== 'handle') return FLAT_WEAPON_LAUNCHER;
   return ARMED_SKELETONS_192[key];
 }
 
