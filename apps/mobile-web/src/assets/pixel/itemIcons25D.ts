@@ -1,535 +1,510 @@
-import { PIXEL_INK, PixelPainter, buildColorRamp5, type ColorRamp5, type PixelRun } from './pixelPainter';
-import { FABRIC } from './suitSprites';
+import {
+  FABRIC,
+  ICON_SIZE,
+  PIXEL_INK,
+  beltIcon,
+  boxRelief,
+  discRelief,
+  gleam,
+  polyRelief,
+  relief,
+  stamp,
+  starPoints,
+  stitch,
+  strokeRelief,
+  suitIcon,
+  tint,
+  toPoints,
+  type Pt,
+} from './iconKit';
+import { PixelPainter, buildColorRamp5, type PixelRun } from './pixelPainter';
 
-const R_STEEL = buildColorRamp5('#cbd5e1');
-const R_DARK = buildColorRamp5('#334155');
-const R_RED = buildColorRamp5('#dc2626');
-const R_ORANGE = buildColorRamp5('#f97316');
-const R_GOLD = buildColorRamp5('#facc15');
-const R_CREAM = buildColorRamp5('#fffdf5');
-const R_BLUE = buildColorRamp5('#2563eb');
-const R_SKY = buildColorRamp5('#0ea5e9');
-const R_CYAN = buildColorRamp5('#06b6d4');
-const R_LEATHER = buildColorRamp5('#92400e');
-const R_WOOD = buildColorRamp5('#b45309');
-const R_PURPLE = buildColorRamp5('#7e22ce');
+const STEEL = FABRIC.steel;
+const RED = FABRIC.red;
+const GOLD = FABRIC.yellow;
+const CREAM = FABRIC.cream;
+const WHITE = FABRIC.white;
+const LEATHER = FABRIC.leather;
+const ORANGE = FABRIC.orange;
+const BLUE = FABRIC.blue;
+const NAVY = FABRIC.navy;
+const PURPLE = FABRIC.purple;
+const GREEN = FABRIC.green;
+const PINK = FABRIC.pink;
+const DARK = buildColorRamp5('#39435c');
+const SKY = buildColorRamp5('#1f9be0');
+const WOOD = buildColorRamp5('#b8702c');
+const CYAN = buildColorRamp5('#12b5cf');
 
 type Drawer = (p: PixelPainter) => void;
 
-interface MiniSuitCut {
-  torso: ColorRamp5;
-  sleeve: ColorRamp5;
-  leg: ColorRamp5;
-  /** Última linha da perna: 22 = bermuda, 28 = calça comprida. */
-  legBottom: number;
-}
+const mod = (n: number, m: number) => ((Math.round(n) % m) + m) % m;
 
-/** Molde comum dos ícones de traje: camisa com mangas e as duas pernas. */
-function miniSuit(p: PixelPainter, { torso, sleeve, leg, legBottom }: MiniSuitCut) {
-  p.poly([{ x: 9, y: 4 }, { x: 9, y: 11 }, { x: 6, y: 13 }, { x: 2, y: 10 }, { x: 5, y: 5 }], sleeve.base);
-  p.line(4, 6, 2, 10, sleeve.hi, 0);
-  p.poly([{ x: 22, y: 4 }, { x: 26, y: 5 }, { x: 29, y: 10 }, { x: 25, y: 13 }, { x: 22, y: 11 }], sleeve.sh);
-  p.rect(8, 16, 16, 4, leg.base);
-  p.rect(8, 18, 6, legBottom - 17, leg.base);
-  p.rect(18, 18, 6, legBottom - 17, leg.base);
-  p.vline(8, 17, legBottom, leg.hi);
-  p.vline(23, 17, legBottom, leg.sh);
-  p.vline(13, 20, legBottom, leg.sh);
-  p.rect(8, 4, 16, 13, torso.base);
-  p.vline(8, 4, 16, torso.hi);
-  p.rect(22, 4, 2, 13, torso.sh);
-  p.hline(8, 23, 16, torso.dk);
-  // Decote
-  for (let x = 13; x <= 18; x += 1) p.px(x, 4, null);
-  for (let x = 14; x <= 17; x += 1) p.px(x, 5, null);
-}
+const DIGIT_10 = ['.##..####.', '###.##..##', '.##.##..##', '.##.##..##', '.##.##..##', '.##.##..##', '####.####.'];
 
-function miniStar(p: PixelPainter, cx: number, top: number, fill: string) {
-  p.vline(cx, top, top + 1, fill);
-  p.hline(cx - 3, cx + 3, top + 2, fill);
-  p.hline(cx - 2, cx + 2, top + 3, fill);
-  p.hline(cx - 2, cx + 2, top + 4, fill);
-  p.hline(cx - 3, cx - 2, top + 5, fill);
-  p.hline(cx + 2, cx + 3, top + 5, fill);
-}
-
-/** Molde dos ícones de cinto: a volta completa vista de cima, com a frente mais larga. */
-function beltLoop(p: PixelPainter, r: ColorRamp5) {
-  for (let deg = 0; deg < 360; deg += 1) {
-    const rad = (deg * Math.PI) / 180;
-    const x = 15.5 + Math.cos(rad) * 12.6;
-    const y = 13 + Math.sin(rad) * 5.4;
-    const front = Math.sin(rad) > -0.15;
-    if (front) {
-      p.vline(x, y - 1, y + 3, x > 22 ? r.sh : r.base);
-      p.px(x, y - 1, r.hi);
-      p.px(x, y + 3, r.dk);
-    } else {
-      p.vline(x, y - 1, y + 1, r.dk);
-    }
-  }
+/** Capa solta ao vento: silhueta ondulada com pregas que nascem no colarinho. */
+function drapedCape(p: PixelPainter, ramp: typeof RED) {
+  const hem: Pt[] = [[59, 48], [52, 55], [45, 50], [37, 57], [29, 51], [20, 57], [13, 51], [5, 54]];
+  polyRelief(p, ramp, [[19, 9], [44, 9], [50, 24], ...hem, [13, 26]], { depth: 4 });
+  const pleat = (top: Pt, left: Pt, right: Pt, color: string) =>
+    p.poly(toPoints([top, right, left]), color);
+  pleat([23, 14], [8, 52], [15, 50], ramp.sh);
+  pleat([29, 14], [24, 53], [30, 50], ramp.sh);
+  pleat([36, 14], [40, 53], [46, 49], ramp.sh);
+  pleat([41, 14], [53, 53], [58, 47], ramp.dk);
+  pleat([26, 14], [17, 54], [21, 55], ramp.hi);
+  pleat([33, 14], [33, 53], [37, 55], ramp.hi);
 }
 
 const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = {
-  // === HEAD (3) ===
+  // ===================== CABEÇA =====================
   head_mascara_panela: (p) => {
-    // Tampa de panela de pressão 2.5D em perspectiva 3/4 + vapor
-    p.shadedCylinder25D(15, 16, 11, 4, 4, R_STEEL, R_STEEL.spec);
-    p.shadedSphere(15, 15, 10, 5, R_STEEL, true);
-    p.shadedCylinder25D(15, 18, 12, 4, 2, R_DARK, R_DARK.hi);
-    // Cabo lateral em perspectiva
-    p.shadedBox25D(24, 15, 5, 3, 2, -2, R_DARK);
-    // Válvula vermelha no topo
-    p.shadedCylinder25D(15, 8, 3, 1.5, 4, R_RED, R_RED.spec);
-    p.shadedCylinder25D(15, 11, 1.8, 1, 2, R_STEEL, R_STEEL.spec);
-    p.outline(PIXEL_INK);
-    // Vapor suave (sem outline preto)
-    p.px(16, 5, '#e2e8f0');
-    p.px(17, 3, '#f8fafc');
-    p.px(19, 2, '#f8fafc');
+    // Cabo lateral
+    boxRelief(p, DARK, 47, 33, 14, 7, { gloss: true });
+    p.rect(56, 35, 3, 2, DARK.dk);
+    // Corpo da tampa em aço escovado
+    relief(p, STEEL, (m) => {
+      m.ellipse(29, 36, 24, 18, '#fff');
+      m.rect(0, 40, 64, 24, null);
+    }, { depth: 5, gloss: true });
+    for (let i = 0; i < 4; i += 1) {
+      tint(p, 6, 22 + i * 4, 46, 1, (x, _y, c) => (c === STEEL.base && x % 3 ? STEEL.hi : null));
+    }
+    p.line(15, 27, 24, 21, '#ffffff', 1);
+    // Aro de borracha
+    boxRelief(p, DARK, 3, 39, 53, 8, { depth: 2 });
+    p.hline(6, 40, 41, DARK.spec);
+    boxRelief(p, STEEL, 6, 46, 47, 5, { depth: 1 });
+    // Válvula vermelha com pino
+    boxRelief(p, STEEL, 24, 14, 10, 6, { depth: 2 });
+    boxRelief(p, RED, 21, 7, 16, 8, { depth: 2, gloss: true });
+    p.hline(24, 33, 11, RED.dk);
+    // Trava lateral
+    boxRelief(p, RED, 9, 37, 7, 11, { depth: 2, gloss: true });
+    p.outline(PIXEL_INK, 2);
+    for (const [x, y, r] of [[42, 12, 2.4], [46, 7, 3], [51, 4, 2]] as const) {
+      p.ellipse(x, y, r, r, '#dbe7f5');
+      p.px(x - 1, y - 1, '#ffffff');
+    }
   },
 
   head_oculos_juliet_papelao: (p) => {
-    // Hastes laterais indo para trás (perspectiva 3/4!)
-    p.line(4, 14, 10, 9, R_LEATHER.dk, 1);
-    p.line(23, 12, 28, 10, R_LEATHER.sh, 1);
-    // Lente esquerda (mais próxima / maior)
-    p.shadedBox25D(4, 13, 10, 8, 2, -2, R_GOLD);
-    p.rect(5, 14, 8, 6, R_CYAN.base);
-    p.line(6, 14, 11, 19, '#ffffff', 0);
-    p.line(8, 14, 12, 18, R_CYAN.spec, 0);
-    // Lente direita (perspectiva recuada)
-    p.shadedBox25D(17, 12, 9, 7, 2, -2, R_GOLD);
-    p.rect(18, 13, 7, 5, R_CYAN.base);
-    p.line(19, 13, 23, 17, '#ffffff', 0);
-    // Fita crepe bege na ponte
-    p.rect(13, 14, 5, 3, '#fef3c7');
-    p.hline(13, 17, 14, '#fde68a');
-    p.outline(PIXEL_INK);
+    // Hastes recuando em perspectiva
+    strokeRelief(p, LEATHER, [[10, 27], [18, 14]], 2.2);
+    strokeRelief(p, LEATHER, [[56, 25], [60, 14]], 2);
+    const lens = (pts: readonly Pt[], inner: readonly Pt[], shine: readonly Pt[]) => {
+      polyRelief(p, CREAM, pts, { depth: 2 });
+      polyRelief(p, CYAN, inner, { depth: 3 });
+      p.poly(toPoints(shine), CYAN.spec);
+    };
+    lens(
+      [[4, 26], [29, 23], [32, 30], [27, 44], [13, 47], [6, 41]],
+      [[8, 29], [27, 26], [28, 31], [24, 41], [14, 43], [10, 38]],
+      [[14, 28], [19, 27], [14, 41], [11, 38]],
+    );
+    lens(
+      [[36, 22], [57, 21], [60, 26], [57, 38], [44, 41], [37, 33]],
+      [[40, 25], [55, 24], [56, 28], [53, 35], [45, 37], [41, 32]],
+      [[44, 25], [49, 25], [45, 36], [42, 33]],
+    );
+    p.line(22, 27, 17, 41, '#ffffff', 0);
+    p.line(52, 25, 48, 35, '#ffffff', 0);
+    // Papelão: ondulação aparecendo no corte
+    tint(p, 4, 22, 58, 28, (x, y, c) => (c === CREAM.sh && (x + y) % 3 === 0 ? CREAM.dk : null));
+    // Fita crepe segurando a ponte
+    polyRelief(p, WHITE, [[27, 24], [40, 21], [41, 29], [28, 32]], { depth: 1 });
+    p.line(30, 27, 38, 25, WHITE.sh, 0);
+    p.outline(PIXEL_INK, 2);
   },
 
   head_capacete_moto_heroi: (p) => {
-    // Capacete aberto esférico 2.5D girado em 3/4
-    p.shadedSphere(16, 15, 11, 10, R_RED, true);
-    // Recorte escuro interno mostrando profundidade 3D do capacete
-    p.ellipse(19, 18, 6.5, 5.5, '#1e1b2e');
-    p.ellipse(20, 18, 4.5, 4, '#2d2642');
-    // Chamas laterais 3D
-    p.poly(
-      [
-        { x: 6, y: 17 },
-        { x: 10, y: 7 },
-        { x: 13, y: 14 },
-        { x: 16, y: 8 },
-        { x: 15, y: 16 },
-      ],
-      R_ORANGE.base,
-    );
-    p.poly(
-      [
-        { x: 8, y: 16 },
-        { x: 11, y: 10 },
-        { x: 13, y: 15 },
-      ],
-      R_GOLD.spec,
-    );
-    // Pala preta curva em perspectiva
-    p.poly(
-      [
-        { x: 10, y: 12 },
-        { x: 26, y: 11 },
-        { x: 29, y: 15 },
-        { x: 12, y: 16 },
-      ],
-      R_DARK.base,
-    );
-    p.hline(12, 26, 12, R_DARK.hi);
-    p.px(15, 14, R_STEEL.spec);
-    p.px(21, 13, R_STEEL.spec);
-    // Alça de queixo
-    p.line(13, 23, 21, 26, R_DARK.base, 0);
-    p.rect(19, 25, 3, 2, R_RED.base);
-    p.outline(PIXEL_INK);
+    // Casco
+    relief(p, RED, (m) => {
+      m.ellipse(31, 29, 25, 23, '#fff');
+      m.rect(6, 29, 50, 16, '#fff');
+      m.ellipse(31, 45, 25, 9, '#fff');
+    }, { depth: 5, gloss: true });
+    // Abertura do rosto com forro
+    relief(p, DARK, (m) => {
+      m.ellipse(38, 38, 17, 13, '#fff');
+      m.rect(38, 30, 19, 20, '#fff');
+    }, { depth: 3 });
+    p.ellipse(41, 40, 12, 8.6, '#141a2c');
+    tint(p, 26, 28, 32, 4, (x, _y, c) => (c === DARK.hi && x % 4 === 0 ? DARK.base : null));
+    // Chamas pintadas à mão
+    polyRelief(p, ORANGE, [[7, 44], [9, 27], [14, 33], [17, 17], [22, 29], [27, 21], [25, 37], [20, 46]], { depth: 2 });
+    p.poly(toPoints([[11, 43], [13, 35], [16, 38], [18, 27], [21, 36], [20, 43]]), GOLD.hi);
+    p.poly(toPoints([[14, 43], [16, 40], [18, 35], [18, 43]]), GOLD.spec);
+    // Pala
+    polyRelief(p, DARK, [[23, 24], [50, 20], [61, 27], [59, 31], [27, 30]], { depth: 2, gloss: true });
+    for (const x of [30, 39, 48]) p.ellipse(x, 26, 1.6, 1.6, STEEL.spec);
+    p.line(19, 12, 28, 8, '#ffffff', 1);
+    // Tira do queixo
+    strokeRelief(p, DARK, [[22, 51], [33, 57], [48, 55]], 2);
+    boxRelief(p, GOLD, 34, 53, 8, 6, { depth: 1, gloss: true });
+    p.outline(PIXEL_INK, 2);
   },
 
-  // === CAPE (2) ===
+  // ===================== CAPAS =====================
   cape_toalha_mesa_xadrez: (p) => {
-    // Capa esvoaçante em ondas 3D
-    p.poly(
-      [
-        { x: 9, y: 5 },
-        { x: 21, y: 4 },
-        { x: 27, y: 23 },
-        { x: 20, y: 26 },
-        { x: 12, y: 23 },
-        { x: 5, y: 25 },
-      ],
-      R_RED.base,
-    );
-    // Sombra profunda de dobra lateral esquerda
-    p.poly(
-      [
-        { x: 9, y: 5 },
-        { x: 13, y: 5 },
-        { x: 12, y: 23 },
-        { x: 5, y: 25 },
-      ],
-      R_RED.dk,
-    );
-    // Xadrez seguindo a perspectiva
-    for (let y = 7; y < 23; y += 5) {
-      for (let x = 7; x < 26; x += 5) {
-        if ((Math.floor(x / 5) + Math.floor(y / 5)) % 2 === 0 && p.get(x + 1, y + 1)) {
-          p.rect(x, y, 3, 3, R_CREAM.base);
-        }
-      }
-    }
-    // Mancha de molho de tomate
-    p.ellipse(19, 19, 3.5, 2.5, '#7f1d1d');
-    p.px(22, 22, '#991b1b');
-    // Nó no colarinho
-    p.shadedSphere(15, 5, 3, 2.2, R_RED, true);
-    p.outline(PIXEL_INK);
+    drapedCape(p, RED);
+    tint(p, 0, 12, 64, 50, (x, y, c) => {
+      const col = Math.floor((x - (32 - x) * -0.12 + 60) / 6);
+      const row = Math.floor((y + Math.sin(x / 7) * 1.6) / 6);
+      const both = col % 2 === 0 && row % 2 === 0;
+      const none = col % 2 !== 0 && row % 2 !== 0;
+      const shade = c === RED.dk || c === RED.sh;
+      if (none) return shade ? CREAM.sh : c === RED.hi ? '#ffffff' : CREAM.spec;
+      if (both) return null;
+      return shade ? '#c26a68' : '#f39a8c';
+    });
+    // Mancha de molho
+    p.ellipse(41, 40, 5.6, 4.2, '#8c1420');
+    p.ellipse(46, 45, 2.4, 2, '#8c1420');
+    p.ellipse(40, 39, 2.4, 1.4, '#d23a34');
+    // Nó
+    polyRelief(p, RED, [[31, 9], [23, 20], [28, 21], [33, 12]], { depth: 1 });
+    polyRelief(p, RED, [[31, 9], [38, 21], [42, 18], [35, 10]], { depth: 1 });
+    discRelief(p, RED, 31.5, 9, 6, 4.4, { depth: 2, gloss: true });
+    p.outline(PIXEL_INK, 2);
   },
 
   cape_lona_circo_azul: (p) => {
-    p.poly(
-      [
-        { x: 9, y: 4 },
-        { x: 21, y: 4 },
-        { x: 28, y: 23 },
-        { x: 19, y: 25 },
-        { x: 11, y: 22 },
-        { x: 4, y: 24 },
-      ],
-      R_BLUE.base,
-    );
-    // Dobra escura 3D esquerda + vinco central
-    p.poly(
-      [
-        { x: 9, y: 4 },
-        { x: 14, y: 4 },
-        { x: 11, y: 22 },
-        { x: 4, y: 24 },
-      ],
-      R_BLUE.dk,
-    );
-    p.line(18, 5, 22, 23, R_BLUE.hi, 1);
-    p.line(14, 6, 15, 21, R_BLUE.sh, 0);
-    // Barra dourada curva dupla
-    p.poly(
-      [
-        { x: 4, y: 21 },
-        { x: 11, y: 19 },
-        { x: 19, y: 22 },
-        { x: 28, y: 20 },
-        { x: 28, y: 23 },
-        { x: 19, y: 25 },
-        { x: 11, y: 22 },
-        { x: 4, y: 24 },
-      ],
-      R_GOLD.base,
-    );
-    p.line(5, 21, 11, 19, R_GOLD.spec, 0);
-    p.line(19, 22, 27, 20, R_GOLD.spec, 0);
-    p.px(7, 22, R_DARK.base);
-    p.px(25, 21, R_DARK.base);
-    p.outline(PIXEL_INK);
+    drapedCape(p, BLUE);
+    // Estrelinhas de picadeiro
+    for (const [x, y] of [[19, 30], [33, 24], [44, 34], [30, 40], [13, 43]] as const) {
+      p.poly(toPoints(starPoints(x, y, 3.6)), GOLD.hi);
+    }
+    // Barra dourada acompanhando a ondulação, com ilhoses
+    const hem: Pt[] = [[59, 48], [52, 55], [45, 50], [37, 57], [29, 51], [20, 57], [13, 51], [5, 54]];
+    strokeRelief(p, GOLD, hem, 2.4, { gloss: true });
+    for (const [x, y] of [[52, 54], [37, 56], [20, 56], [6, 53]] as const) {
+      p.ellipse(x, y, 1.8, 1.8, STEEL.spec);
+      p.px(x, y, PIXEL_INK);
+    }
+    // Colarinho com corda
+    strokeRelief(p, GOLD, [[19, 9], [31, 13], [44, 9]], 2.6, { gloss: true });
+    for (let x = 20; x < 44; x += 3) p.line(x, 9 + Math.sin((x - 19) / 8) * 3, x + 1, 13, GOLD.dk, 0);
+    discRelief(p, RED, 31.5, 12, 3.6, 3.6, { depth: 1, gloss: true });
+    p.outline(PIXEL_INK, 2);
   },
 
-  // === TRAJES (6): peça inteira, do ombro à barra ===
-  suit_uniforme_pelada: (p) => {
-    miniSuit(p, { torso: FABRIC.teal, sleeve: FABRIC.teal, leg: FABRIC.white, legBottom: 22 });
-    for (const x of [12, 16, 20]) p.vline(x, 8, 16, FABRIC.orange.base);
-    p.hline(3, 6, 12, FABRIC.white.base);
-    p.hline(25, 28, 12, FABRIC.white.base);
-    p.rect(13, 10, 7, 5, FABRIC.white.spec);
-    p.vline(14, 11, 13, FABRIC.navy.base);
-    p.rect(16, 11, 3, 3, FABRIC.navy.base);
-    p.px(17, 12, FABRIC.white.spec);
-    p.vline(8, 18, 22, FABRIC.teal.base);
-    p.vline(23, 18, 22, FABRIC.teal.sh);
-    p.outline(PIXEL_INK);
-  },
+  // ===================== TRAJES =====================
+  suit_uniforme_pelada: suitIcon('suit_uniforme_pelada', ({ p, chest }) => {
+    const [x, y] = chest(0, 0.56);
+    boxRelief(p, WHITE, x - 7, y - 6, 15, 12, { depth: 1 });
+    stamp(p, DIGIT_10, Math.round(x - 4.5), Math.round(y - 3), { '#': NAVY.sh });
+    const [ex, ey] = chest(0.58, 0.2);
+    p.poly(toPoints([[ex - 2, ey - 2], [ex + 3, ey - 2], [ex + 3, ey + 1], [ex, ey + 4], [ex - 2, ey + 1]]), GOLD.base);
+  }),
 
-  suit_junino_remendado: (p) => {
-    miniSuit(p, { torso: FABRIC.white, sleeve: FABRIC.white, leg: FABRIC.denim, legBottom: 28 });
-    // Xadrez só onde há camisa
-    for (let y = 4; y <= 16; y += 1) {
-      for (let x = 2; x <= 29; x += 1) {
-        if (!p.get(x, y)) continue;
-        const warp = x % 4 < 2;
-        const weft = y % 4 < 2;
-        if (warp && weft) p.px(x, y, FABRIC.navy.base);
-        else if (warp || weft) p.px(x, y, x > 21 ? FABRIC.red.sh : FABRIC.red.base);
+  suit_junino_remendado: suitIcon('suit_junino_remendado', ({ p, chest, leg }) => {
+    polyRelief(p, GOLD, [chest(-0.5, 0.02), chest(0.5, 0.02), chest(0, 0.42)], { depth: 2 });
+    discRelief(p, GOLD, 31.5, 15, 2.4, 2.2, { depth: 1, gloss: true });
+    for (const [side, v, r] of [[-1, 0.4, PINK], [1, 0.28, GREEN], [1, 0.74, ORANGE], [-1, 0.82, GOLD]] as const) {
+      const [x, y] = leg(side, v);
+      boxRelief(p, r, x - 4, y - 3, 8, 7, { depth: 1 });
+      for (const dx of [-3, 0, 3]) {
+        p.px(x + dx, y - 4, WHITE.spec);
+        p.px(x + dx, y + 4, WHITE.spec);
       }
     }
-    p.poly([{ x: 12, y: 4 }, { x: 20, y: 4 }, { x: 16, y: 10 }], FABRIC.yellow.base);
-    p.rect(9, 20, 4, 4, FABRIC.pink.base);
-    p.rect(19, 23, 4, 4, FABRIC.green.base);
-    p.hline(9, 12, 20, FABRIC.pink.hi);
-    p.hline(19, 22, 23, FABRIC.green.hi);
-    p.outline(PIXEL_INK);
-  },
+  }),
 
-  suit_sindico_plantao: (p) => {
-    miniSuit(p, { torso: FABRIC.white, sleeve: FABRIC.white, leg: FABRIC.navy, legBottom: 28 });
-    for (const x of [9, 12, 20, 22]) p.vline(x, 6, 16, FABRIC.blue.spec);
-    p.poly([{ x: 14, y: 5 }, { x: 18, y: 5 }, { x: 18, y: 13 }, { x: 16, y: 16 }, { x: 14, y: 13 }], FABRIC.red.base);
-    p.hline(14, 17, 8, FABRIC.yellow.base);
-    p.hline(14, 17, 11, FABRIC.yellow.base);
-    p.rect(9, 9, 4, 5, FABRIC.white.spec);
-    p.hline(9, 12, 9, FABRIC.green.base);
-    p.vline(20, 7, 10, FABRIC.blue.base);
-    p.vline(22, 7, 10, PIXEL_INK);
-    p.outline(PIXEL_INK);
-  },
+  suit_sindico_plantao: suitIcon('suit_sindico_plantao', ({ p, chest }) => {
+    for (const s of [-1, 1] as const) {
+      polyRelief(p, WHITE, [chest(s * 0.46, 0), chest(s * 0.06, 0.2), chest(s * 0.4, 0.3)], { depth: 1 });
+    }
+    polyRelief(p, RED, [[29, 13], [34, 13], [36, 30], [31.5, 35], [27, 30]], { depth: 2 });
+    tint(p, 27, 17, 10, 18, (x, y, c) => (Object.values(RED).includes(c) && mod(y + x * 0.5, 5) < 2 ? GOLD.base : null));
+    polyRelief(p, RED, [[28, 11], [35, 11], [33, 16], [30, 16]], { depth: 1, gloss: true });
+    const [bx, by] = chest(-0.58, 0.52);
+    boxRelief(p, WHITE, bx - 3, by - 4, 8, 10, { depth: 1 });
+    p.rect(bx - 2, by - 3, 6, 2, GREEN.base);
+    p.rect(bx, by, 2, 3, LEATHER.hi);
+    const [cx, cy] = chest(0.6, 0.36);
+    p.vline(cx - 2, cy - 4, cy, BLUE.base);
+    p.vline(cx + 1, cy - 3, cy, PIXEL_INK);
+    boxRelief(p, WHITE, cx - 4, cy, 8, 6, { depth: 1 });
+  }),
 
-  suit_gari_reluzente: (p) => {
-    miniSuit(p, { torso: FABRIC.orange, sleeve: FABRIC.orange, leg: FABRIC.orange, legBottom: 28 });
-    p.rect(8, 10, 16, 2, FABRIC.steel.spec);
-    p.rect(8, 14, 16, 2, FABRIC.steel.hi);
-    for (const x of [8, 18]) p.rect(x, 23, 6, 2, FABRIC.steel.spec);
-    p.poly([{ x: 11, y: 4 }, { x: 16, y: 8 }, { x: 21, y: 4 }], FABRIC.green.base);
-    p.vline(16, 8, 18, FABRIC.orange.dk);
-    p.px(16, 9, FABRIC.yellow.hi);
-    p.outline(PIXEL_INK);
-  },
+  suit_gari_reluzente: suitIcon('suit_gari_reluzente', ({ p, chest, leg }) => {
+    for (const s of [-1, 1] as const) {
+      polyRelief(p, GREEN, [chest(s * 0.5, 0), chest(s * 0.06, 0.3), chest(s * 0.5, 0.36)], { depth: 1 });
+      const [x, y] = leg(s, 0.46);
+      discRelief(p, ORANGE, x, y, 4, 3.4, { depth: 1 });
+    }
+    p.vline(31, 17, 40, ORANGE.dk);
+    p.vline(32, 17, 40, ORANGE.hi);
+    boxRelief(p, GOLD, 30, 16, 4, 5, { depth: 1, gloss: true });
+  }),
 
-  suit_frevo_turbinado: (p) => {
-    miniSuit(p, { torso: FABRIC.yellow, sleeve: FABRIC.red, leg: FABRIC.blue, legBottom: 23 });
-    const satin = [FABRIC.yellow, FABRIC.red, FABRIC.blue, FABRIC.green];
-    for (let y = 4; y <= 23; y += 1) {
-      for (let x = 8; x <= 23; x += 1) {
-        if (!p.get(x, y)) continue;
-        const ray = Math.floor(((Math.atan2(y - 11, x - 15.5) + Math.PI) / (Math.PI * 2)) * 8);
-        const r = satin[(y > 16 ? Math.floor(x / 2) : ray) % 4]!;
-        p.px(x, y, x > 21 ? r.sh : r.base);
+  suit_frevo_turbinado: suitIcon('suit_frevo_turbinado', ({ p }) => {
+    discRelief(p, GOLD, 31.5, 20, 6, 6, { depth: 2, gloss: true });
+    p.poly(toPoints(starPoints(31.5, 20.4, 4.6)), '#ffffff');
+    for (const [x, y] of [[21, 14], [42, 14], [22, 30], [41, 30], [24, 44], [39, 44]] as const) gleam(p, x, y);
+  }),
+
+  suit_vaqueiro_cosmico: suitIcon('suit_vaqueiro_cosmico', ({ p, chest, leg }) => {
+    for (const v of [0.36, 0.58, 0.8]) {
+      const [ax, ay] = chest(-0.34, v);
+      const [bx, by] = chest(0.34, v + 0.1);
+      p.line(ax, ay, bx, by, CREAM.hi, 0);
+      p.line(ax, by, bx, ay, CREAM.sh, 0);
+    }
+    for (const s of [-1, 1] as const) {
+      const [x, y] = chest(s * 0.72, 0.42);
+      p.poly(toPoints(starPoints(x, y, 4)), GOLD.hi);
+      for (let v = 0.2; v < 0.96; v += 0.24) {
+        const [lx, ly] = leg(s, v);
+        p.line(lx + s * 5, ly, lx + s * 8, ly + 3, CREAM.base, 1);
       }
     }
-    p.ellipse(15.5, 11, 2.4, 2.4, FABRIC.yellow.hi);
-    p.px(15, 10, '#ffffff');
-    p.hline(8, 13, 23, FABRIC.yellow.hi);
-    p.hline(18, 23, 23, FABRIC.yellow.hi);
-    p.outline(PIXEL_INK);
-  },
+  }),
 
-  suit_vaqueiro_cosmico: (p) => {
-    miniSuit(p, { torso: FABRIC.leather, sleeve: FABRIC.leather, leg: FABRIC.leather, legBottom: 28 });
-    p.rect(14, 5, 4, 12, FABRIC.purple.sh);
-    p.vline(13, 5, 16, FABRIC.yellow.base);
-    p.vline(18, 5, 16, FABRIC.yellow.sh);
-    for (const y of [8, 11, 14]) p.line(14, y, 17, y + 1, FABRIC.cream.hi, 0);
-    for (const x of [10, 21]) {
-      p.px(x, 9, FABRIC.yellow.spec);
-      p.hline(x - 1, x + 1, 10, FABRIC.yellow.hi);
-      p.px(x, 11, FABRIC.yellow.base);
-    }
-    p.vline(10, 19, 27, FABRIC.purple.base);
-    p.vline(21, 19, 27, FABRIC.purple.base);
-    p.px(10, 21, '#ffffff');
-    p.px(21, 25, '#ffffff');
-    p.outline(PIXEL_INK);
-  },
-
-  // === WEAPON (3) ===
+  // ===================== ARMAS =====================
   weapon_chinelo_arremesso: (p) => {
-    // Havaiana 2.5D arredondada em perspectiva isométrica!
-    p.ellipse(16, 17, 10, 5.5, R_CREAM.sh);
-    p.ellipse(15.5, 14.5, 10, 5.5, R_CREAM.base);
-    p.ellipse(15.5, 14.5, 8.2, 4.1, R_SKY.hi);
-    // Pontinhos da palmilha
-    p.px(11, 14, R_SKY.base);
-    p.px(14, 16, R_SKY.base);
-    p.px(20, 14, R_SKY.base);
-    // Tira amarela em arco 3D
-    p.line(10, 16, 18, 11, R_GOLD.base, 1);
-    p.line(16, 18, 18, 11, R_GOLD.hi, 1);
-    p.px(18, 11, R_GOLD.spec);
-    p.outline(PIXEL_INK);
+    // Sola em perspectiva: borracha branca espessa e palmilha azul
+    const sole = (dy: number, inset: number) => (m: PixelPainter) => {
+      m.capsule(17, 42 + dy, 26, 35 + dy, 10.6 - inset, 10 - inset, '#fff');
+      m.capsule(26, 35 + dy, 44, 23 + dy, 10 - inset, 14 - inset, '#fff');
+    };
+    relief(p, WHITE, sole(5, 0), { depth: 3 });
+    tint(p, 0, 40, 64, 24, (x, y, c) => (c === WHITE.sh && (x + y) % 4 === 0 ? WHITE.dk : null));
+    relief(p, WHITE, sole(0, 0), { depth: 1, edge: false });
+    relief(p, SKY, sole(0, 2.4), { depth: 3 });
+    tint(p, 4, 6, 56, 48, (x, y, c) => (c === SKY.base && mod(x + 2 * y, 5) === 0 ? SKY.hi : null));
+    // Marca do calcanhar de tanto uso
+    p.ellipse(17, 42, 5, 4.4, SKY.sh);
+    // Tiras em Y
+    strokeRelief(p, GOLD, [[46, 20], [36, 20], [25, 27]], 2.6, { gloss: true });
+    strokeRelief(p, GOLD, [[46, 20], [43, 31], [33, 42]], 2.6, { gloss: true });
+    discRelief(p, GOLD, 47, 19.5, 3.4, 3.2, { depth: 1, gloss: true });
+    p.outline(PIXEL_INK, 2);
   },
 
   weapon_vassoura_piacava_turbo: (p) => {
-    // Cabo cilíndrico diagonal 2.5D
-    p.shadedCapsule(25, 4, 11, 18, 1.8, 1.8, R_WOOD);
-    // Fita esportiva
-    p.rect(19, 8, 3, 3, R_DARK.base);
-    p.px(20, 9, R_RED.base);
-    // Cabeçote em perspectiva 3D
-    p.shadedBox25D(7, 17, 7, 4, 2, -2, R_DARK);
-    // Cerdas volumosas douradas com chamas
-    p.poly(
-      [
-        { x: 6, y: 20 },
-        { x: 14, y: 19 },
-        { x: 18, y: 26 },
-        { x: 4, y: 27 },
-      ],
-      R_GOLD.base,
-    );
-    p.line(6, 21, 5, 26, R_ORANGE.base, 1);
-    p.line(10, 21, 10, 26, R_WOOD.base, 0);
-    p.line(13, 21, 16, 26, R_WOOD.base, 0);
-    p.outline(PIXEL_INK);
+    strokeRelief(p, WOOD, [[57, 6], [27, 36]], 2.8);
+    for (const t of [0.2, 0.5, 0.8]) p.line(57 - 30 * t, 5 + 30 * t, 53 - 30 * t, 9 + 30 * t, WOOD.sh, 0);
+    // Empunhadura de fita esportiva
+    strokeRelief(p, DARK, [[47, 16], [38, 25]], 3.4);
+    for (let i = 0; i < 4; i += 1) p.line(48 - i * 3, 15 + i * 3, 44 - i * 3, 13 + i * 3 + 4, RED.hi, 0);
+    // Cerdas de piaçava
+    polyRelief(p, GOLD, [[15, 32], [32, 49], [22, 61], [15, 59], [9, 55], [5, 48], [3, 41]], { depth: 4 });
+    for (let i = 0; i <= 7; i += 1) {
+      p.line(17 + i * 2, 34 + i * 2, 4 + i * 2.5, 43 + i * 2.4, i % 2 ? WOOD.sh : GOLD.dk, 0);
+    }
+    // Pontas em brasa
+    for (const [x, y] of [[5, 45], [8, 52], [14, 58], [21, 59]] as const) {
+      p.ellipse(x, y, 2.6, 2.2, ORANGE.base);
+      p.px(x, y, GOLD.spec);
+    }
+    // Cabeçote
+    polyRelief(p, RED, [[20, 26], [38, 44], [33, 50], [14, 31]], { depth: 2, gloss: true });
+    p.ellipse(24, 34, 1.4, 1.4, STEEL.spec);
+    p.ellipse(30, 40, 1.4, 1.4, STEEL.spec);
+    p.outline(PIXEL_INK, 2);
   },
 
   weapon_rodo_justica_cosmica: (p) => {
-    // Haste cilíndrica inclinada 2.5D
-    p.shadedCapsule(22, 6, 12, 20, 1.8, 1.8, R_STEEL);
-    // Orbe dourado cósmico 3D no topo
-    p.shadedSphere(23, 5, 3.2, 3.2, R_GOLD, true);
-    // Cabeçote roxo chanfrado em perspectiva 2.5D
-    p.shadedBox25D(4, 18, 17, 5, 4, -3, R_PURPLE);
-    // Lâmina ciano luminosa
-    p.line(4, 23, 21, 23, '#22d3ee', 0);
-    p.line(21, 23, 25, 20, '#67e8f9', 0);
-    p.line(4, 24, 21, 24, '#0891b2', 0);
-    p.outline(PIXEL_INK);
-    // Partículas flutuando
-    p.px(7, 9, '#22d3ee');
-    p.px(27, 13, '#fde047');
-    p.px(26, 4, '#a5f3fc');
+    strokeRelief(p, STEEL, [[48, 14], [27, 41]], 2.8, { gloss: true });
+    strokeRelief(p, PURPLE, [[42, 22], [36, 30]], 3.4);
+    // Orbe cósmico
+    discRelief(p, GOLD, 51, 11, 7.6, 7.6, { depth: 3, gloss: true });
+    p.ellipse(51, 11, 4.4, 4.4, PURPLE.base);
+    p.ellipse(50, 10, 2.6, 2.6, PINK.hi);
+    p.px(49, 9, '#ffffff');
+    // Cabeçote em perspectiva
+    polyRelief(p, PURPLE, [[5, 36], [44, 50], [47, 45], [10, 31]], { depth: 1, edge: false });
+    polyRelief(p, PURPLE, [[4, 36], [44, 50], [44, 57], [4, 43]], { depth: 2, gloss: true });
+    for (const t of [0.2, 0.5, 0.8]) p.ellipse(4 + 40 * t, 39.5 + 14 * t, 1.5, 1.5, GOLD.hi);
+    // Lâmina luminosa
+    p.poly(toPoints([[4, 43], [44, 57], [44, 61], [4, 47]]), CYAN.hi);
+    p.line(5, 44, 43, 57, '#ffffff', 0);
+    p.outline(PIXEL_INK, 2);
+    gleam(p, 16, 20, CYAN.spec);
+    gleam(p, 57, 30, GOLD.spec);
+    p.px(24, 12, PINK.hi);
+    p.px(9, 25, '#ffffff');
   },
 
-  // === CINTOS (6) ===
-  belt_pochete_feirante: (p) => {
-    beltLoop(p, FABRIC.navy);
-    p.rect(6, 14, 20, 12, FABRIC.pink.base);
-    p.rect(5, 16, 22, 8, FABRIC.pink.base);
-    p.hline(7, 24, 14, FABRIC.pink.spec);
-    p.rect(24, 16, 3, 8, FABRIC.pink.sh);
-    p.rect(7, 24, 18, 2, FABRIC.pink.sh);
-    p.hline(8, 23, 17, FABRIC.steel.spec);
-    for (let i = 0; i < 16; i += 1) {
-      const zig = Math.abs((i % 6) - 3);
-      p.px(8 + i, 19 + zig, FABRIC.yellow.hi);
-      p.px(8 + i, 20 + zig, FABRIC.teal.hi);
+  // ===================== CINTOS =====================
+  belt_pochete_feirante: beltIcon(7, NAVY, ({ p }) => {
+    relief(p, PINK, (m) => {
+      m.rect(13, 27, 38, 24, '#fff');
+      m.rect(10, 31, 44, 16, '#fff');
+      m.rect(15, 25, 34, 28, '#fff');
+    }, { depth: 3, gloss: true });
+    // Zíper
+    for (let x = 14; x <= 48; x += 1) {
+      p.px(x, 32, x % 2 ? STEEL.spec : STEEL.sh);
+      p.px(x, 33, x % 2 ? STEEL.sh : STEEL.spec);
     }
-    p.rect(22, 17, 2, 4, FABRIC.yellow.base);
-    p.outline(PIXEL_INK);
-  },
-
-  belt_corda_varal: (p) => {
-    beltLoop(p, FABRIC.cream);
-    for (let x = 4; x <= 27; x += 3) {
-      const y = p.get(x, 19) ? 19 : 17;
-      p.line(x, y, x + 1, y - 2, FABRIC.cream.dk, 0);
+    boxRelief(p, GOLD, 45, 31, 5, 9, { depth: 1, gloss: true });
+    p.rect(47, 36, 1, 2, GOLD.dk);
+    // Zigue-zague dos anos 90
+    for (let x = 14; x <= 43; x += 1) {
+      const z = Math.abs(mod(x, 10) - 5);
+      p.vline(x, 38 + z, 39 + z, GOLD.hi);
+      p.vline(x, 41 + z, 42 + z, FABRIC.teal.hi);
     }
-    p.line(15, 20, 12, 27, FABRIC.cream.sh, 1);
-    p.line(17, 20, 19, 26, FABRIC.cream.base, 1);
-    p.ellipse(16, 19, 3.6, 3.2, FABRIC.cream.hi);
-    p.line(14, 20, 18, 18, FABRIC.cream.dk, 0);
-    p.rect(7, 14, 3, 9, FABRIC.green.base);
-    p.vline(7, 14, 22, FABRIC.green.hi);
-    p.rect(23, 14, 3, 9, FABRIC.red.base);
-    p.vline(23, 14, 22, FABRIC.red.hi);
-    p.outline(PIXEL_INK);
-  },
+    stitch(p, [16, 50], [48, 50], PINK.spec);
+  }),
 
-  belt_fivela_rodeio: (p) => {
-    beltLoop(p, FABRIC.leather);
-    p.ellipse(16, 19, 9.4, 7.4, FABRIC.yellow.sh);
-    p.ellipse(16, 19, 7.6, 5.6, FABRIC.yellow.base);
-    p.ellipse(15, 18, 6, 4, FABRIC.yellow.hi);
-    miniStar(p, 16, 16, FABRIC.red.base);
-    p.px(11, 16, '#ffffff');
-    p.outline(PIXEL_INK);
-  },
+  belt_corda_varal: beltIcon(
+    8,
+    CREAM,
+    ({ p, frontY }) => {
+      strokeRelief(p, CREAM, [[29, 38], [23, 55]], 2.4);
+      strokeRelief(p, CREAM, [[33, 38], [37, 53]], 2.4);
+      p.line(22, 55, 20, 59, CREAM.sh, 0);
+      p.line(24, 55, 24, 59, CREAM.hi, 0);
+      p.line(37, 53, 39, 57, CREAM.sh, 0);
+      discRelief(p, CREAM, 31.5, 37, 7, 6, { depth: 2 });
+      for (const d of [-3, 0, 3]) p.line(27 + d, 41, 33 + d, 33, CREAM.dk, 0);
+      const peg = (x: number, r: typeof GREEN) => {
+        const y = frontY(x) - 4;
+        boxRelief(p, r, x - 3, y, 7, 19, { depth: 1, gloss: true });
+        p.vline(x, y + 9, y + 18, r.dk);
+        p.hline(x - 3, x + 3, y + 7, STEEL.spec);
+      };
+      // Meia esquecida
+      polyRelief(p, WHITE, [[44, 38], [53, 36], [53, 50], [58, 54], [55, 59], [45, 55]], { depth: 2 });
+      p.line(44, 42, 52, 40, RED.base, 1);
+      p.line(44, 46, 52, 44, BLUE.base, 0);
+      peg(48, RED);
+      peg(12, GREEN);
+    },
+    (x, row, _u, tone) => (mod(x + row, 6) === 0 ? CREAM.dk : tone),
+  ),
 
-  belt_ferramentas_tio: (p) => {
-    beltLoop(p, FABRIC.leather);
-    // Martelo e chaves saindo dos bolsos
-    p.rect(7, 8, 3, 10, FABRIC.leather.spec);
-    p.rect(4, 6, 8, 4, FABRIC.steel.base);
-    p.hline(4, 11, 6, FABRIC.steel.spec);
-    p.rect(21, 8, 3, 9, FABRIC.red.base);
-    p.rect(25, 10, 3, 7, FABRIC.blue.base);
-    p.rect(4, 17, 9, 9, FABRIC.leather.base);
-    p.rect(19, 17, 9, 9, FABRIC.leather.sh);
-    p.hline(4, 12, 17, FABRIC.leather.hi);
-    p.hline(19, 27, 17, FABRIC.leather.hi);
-    p.rect(13, 17, 6, 6, FABRIC.steel.hi);
-    p.rect(15, 19, 2, 2, FABRIC.leather.dk);
-    p.outline(PIXEL_INK);
-  },
+  belt_fivela_rodeio: beltIcon(
+    10,
+    LEATHER,
+    ({ p }) => {
+      discRelief(p, GOLD, 31.5, 37, 19, 14.6, { depth: 3, gloss: true });
+      for (let a = 0; a < 360; a += 20) {
+        const r = (a * Math.PI) / 180;
+        p.ellipse(31.5 + Math.cos(r) * 16.4, 37 + Math.sin(r) * 12, 1.6, 1.6, a % 40 ? GOLD.dk : GOLD.spec);
+      }
+      discRelief(p, LEATHER, 31.5, 37, 13, 9.4, { depth: 2 });
+      polyRelief(p, RED, starPoints(31.5, 38, 9.6), { depth: 2, gloss: true });
+      p.line(18, 30, 22, 27, '#ffffff', 1);
+    },
+    (x, row, _u, tone) => ((row === 3 || row === 7) && mod(x, 4) < 2 ? CREAM.sh : tone),
+  ),
 
-  belt_campeao_bairro: (p) => {
-    beltLoop(p, FABRIC.navy);
-    p.rect(3, 15, 5, 7, FABRIC.yellow.base);
-    p.rect(24, 15, 5, 7, FABRIC.yellow.sh);
-    p.rect(5, 17, 2, 3, FABRIC.green.base);
-    p.rect(26, 17, 2, 3, FABRIC.blue.base);
-    p.rect(12, 8, 9, 3, FABRIC.yellow.base);
-    for (const x of [12, 16, 20]) p.vline(x, 6, 9, FABRIC.yellow.hi);
-    p.ellipse(16, 18, 8.4, 8.4, FABRIC.yellow.sh);
-    p.ellipse(15.6, 17.6, 7.4, 7.4, FABRIC.yellow.hi);
-    p.ellipse(16, 18, 5.4, 5.4, FABRIC.red.base);
-    miniStar(p, 16, 15, FABRIC.yellow.spec);
-    p.outline(PIXEL_INK);
-  },
+  belt_ferramentas_tio: beltIcon(9, LEATHER, ({ p }) => {
+    // Martelo
+    boxRelief(p, WOOD, 13, 17, 6, 22, { depth: 1 });
+    polyRelief(p, STEEL, [[6, 12], [22, 10], [26, 14], [25, 20], [10, 20], [5, 17]], { depth: 2, gloss: true });
+    // Chaves de fenda e trena
+    boxRelief(p, RED, 41, 16, 6, 18, { depth: 1, gloss: true });
+    p.vline(43, 18, 28, RED.spec);
+    boxRelief(p, BLUE, 50, 20, 5, 15, { depth: 1, gloss: true });
+    const pouch = (x: number, y: number) => {
+      boxRelief(p, LEATHER, x, y, 20, 24, { depth: 2 });
+      polyRelief(p, LEATHER, [[x, y], [x + 20, y], [x + 18, y + 9], [x + 2, y + 9]], { depth: 1 });
+      stitch(p, [x + 3, y + 21], [x + 17, y + 21], CREAM.base);
+      p.ellipse(x + 10, y + 7, 1.8, 1.8, GOLD.hi);
+    };
+    pouch(4, 33);
+    pouch(39, 33);
+    // Fivela e fita isolante
+    boxRelief(p, STEEL, 25, 32, 13, 12, { depth: 2, gloss: true });
+    p.rect(28, 35, 7, 6, LEATHER.dk);
+    p.vline(31, 35, 40, STEEL.spec);
+    discRelief(p, GOLD, 31.5, 52, 7, 7, { depth: 2, gloss: true });
+    p.ellipse(31.5, 52, 3, 3, PIXEL_INK);
+  }),
 
-  belt_mil_fitinhas: (p) => {
-    beltLoop(p, FABRIC.white);
-    const ribbons = [FABRIC.yellow, FABRIC.pink, FABRIC.blue, FABRIC.green, FABRIC.orange, FABRIC.purple, FABRIC.red, FABRIC.teal];
+  belt_campeao_bairro: beltIcon(12, NAVY, ({ p, frontY }) => {
+    for (const [x, gem] of [[9, GREEN], [54, BLUE]] as const) {
+      const y = frontY(x) - 1;
+      boxRelief(p, GOLD, x - 5, y, 11, 14, { depth: 2, gloss: true });
+      discRelief(p, gem, x + 0.5, y + 6.5, 3, 3.6, { depth: 1, gloss: true });
+    }
+    // Coroa
+    polyRelief(p, GOLD, [[20, 24], [18, 12], [25, 18], [31.5, 8], [38, 18], [45, 12], [43, 24]], { depth: 2, gloss: true });
+    for (const [x, y] of [[18, 12], [31.5, 8], [45, 12]] as const) p.ellipse(x, y, 2, 2, RED.hi);
+    discRelief(p, GOLD, 31.5, 38, 18, 18, { depth: 3, gloss: true });
+    discRelief(p, RED, 31.5, 38, 12.6, 12.6, { depth: 3 });
+    polyRelief(p, GOLD, starPoints(31.5, 39, 10), { depth: 2, gloss: true });
+    p.line(18, 32, 22, 26, '#ffffff', 1);
+  }),
+
+  belt_mil_fitinhas: beltIcon(8, WHITE, ({ p, frontY }) => {
+    const ribbons = [GOLD, PINK, BLUE, GREEN, ORANGE, PURPLE, RED, FABRIC.teal, GOLD];
     ribbons.forEach((r, i) => {
-      const x = 4 + i * 3;
-      const top = 15 + (i > 1 && i < 6 ? 2 : i === 0 || i === 7 ? 0 : 1);
-      const end = 24 + ((i * 3) % 5);
-      p.rect(x, top, 3, end - top, r.base);
-      p.vline(x + 2, top, end - 1, r.sh);
-      p.rect(x, top, 3, 3, r.hi);
-      p.hline(x, x + 2, top + 3, r.dk);
-      p.px(x + 1, end - 1, null);
+      const x = 5 + i * 6;
+      const y = frontY(x + 3);
+      const end = y + 17 + ((i * 7) % 9);
+      const sway = (i % 3) - 1;
+      polyRelief(p, r, [[x, y + 4], [x + 6, y + 4], [x + 6 + sway, end], [x + 3 + sway, end - 4], [x + sway, end]], { depth: 1 });
+      for (let k = y + 11; k < end - 5; k += 3) p.hline(x + 2, x + 3, k, r.spec);
+      boxRelief(p, r, x - 1, y - 1, 8, 6, { depth: 1, gloss: true });
+      p.hline(x + 1, x + 4, y + 3, r.dk);
     });
-    p.outline(PIXEL_INK);
-  },
+  }),
 
-  // === BOOTS (2) ===
+  // ===================== BOTAS =====================
   boots_sandalia_meia_tatica: (p) => {
-    // Meia cilíndrica branca 2.5D listrada
-    p.shadedCylinder25D(12, 6, 4.5, 2, 14, R_CREAM, R_CREAM.sh, '#dc2626', 2, 2);
-    p.hline(8, 16, 12, '#2563eb');
-    p.hline(8, 16, 13, '#1d4ed8');
-    // Sandália marrom 2.5D com solado curvo
-    p.shadedBox25D(8, 18, 16, 4, 3, -2, R_LEATHER);
-    p.rect(8, 22, 16, 2, R_LEATHER.dk);
-    // Tiras + fivelas prateadas
-    p.line(10, 19, 15, 14, R_LEATHER.base, 1);
-    p.line(16, 19, 21, 15, R_LEATHER.base, 1);
-    p.px(12, 16, R_STEEL.spec);
-    p.px(18, 17, R_STEEL.spec);
-    p.outline(PIXEL_INK);
+    // Cano da meia com punho canelado
+    relief(p, WHITE, (m) => {
+      m.rect(15, 8, 21, 34, '#fff');
+      m.capsule(26, 40, 46, 46, 10, 7.4, '#fff');
+    }, { depth: 4 });
+    tint(p, 15, 8, 21, 6, (x, _y, c) => (x % 3 === 0 ? WHITE.sh : c));
+    p.hline(15, 35, 14, WHITE.dk);
+    tint(p, 15, 18, 21, 4, (_x, _y, c) => (c === WHITE.sh || c === WHITE.dk ? RED.sh : RED.base));
+    tint(p, 15, 25, 21, 3, (_x, _y, c) => (c === WHITE.sh || c === WHITE.dk ? BLUE.sh : BLUE.base));
+    p.line(17, 34, 24, 37, WHITE.sh, 0);
+    p.line(26, 33, 33, 35, WHITE.sh, 0);
+    // Sola
+    polyRelief(p, LEATHER, [[12, 48], [54, 48], [58, 52], [56, 58], [12, 58]], { depth: 2 });
+    p.hline(13, 55, 55, LEATHER.dk);
+    for (let x = 14; x < 56; x += 5) p.vline(x, 56, 57, LEATHER.dk);
+    // Tiras com fivela
+    strokeRelief(p, LEATHER, [[15, 47], [24, 36], [37, 36]], 3.2);
+    strokeRelief(p, LEATHER, [[35, 48], [41, 41], [51, 42]], 3.2);
+    strokeRelief(p, LEATHER, [[15, 40], [14, 48]], 2.6);
+    boxRelief(p, GOLD, 26, 32, 8, 8, { depth: 1, gloss: true });
+    p.rect(29, 35, 3, 2, LEATHER.dk);
+    boxRelief(p, GOLD, 43, 38, 7, 7, { depth: 1, gloss: true });
+    p.rect(45, 41, 3, 1, LEATHER.dk);
+    p.outline(PIXEL_INK, 2);
   },
 
   boots_tenis_luzinha_turbinado: (p) => {
-    // Tênis esportivo 2.5D em perfil 3/4 com bico arredondado e solado LED!
-    p.poly(
-      [
-        { x: 6, y: 10 },
-        { x: 15, y: 9 },
-        { x: 18, y: 14 },
-        { x: 26, y: 16 },
-        { x: 26, y: 19 },
-        { x: 6, y: 19 },
-      ],
-      R_SKY.base,
-    );
-    p.rect(6, 10, 8, 9, R_SKY.hi);
-    p.ellipse(10.5, 9.5, 4, 1.5, R_DARK.dk); // abertura tornozelo
-    p.hline(15, 22, 13, '#ffffff'); // cadarço
-    // Solado branco espesso 2.5D
-    p.shadedBox25D(5, 19, 21, 4, 2, -1, R_CREAM);
-    // Raio amarelo brilhante na lateral
-    p.line(9, 13, 14, 16, R_GOLD.spec, 0);
-    p.line(12, 14, 17, 15, R_GOLD.base, 0);
-    // 3 LEDs vibrantes na sola 3D
-    p.rect(8, 20, 3, 2, '#fde047');
-    p.rect(14, 20, 3, 2, '#fb7185');
-    p.rect(20, 20, 3, 2, '#4ade80');
-    p.px(9, 20, '#fef08a');
-    p.px(15, 20, '#fda4af');
-    p.px(21, 20, '#86efac');
-    p.outline(PIXEL_INK);
+    // Cabedal
+    relief(p, SKY, (m) => {
+      m.poly(toPoints([[9, 17], [29, 15], [34, 27], [48, 32], [57, 39], [57, 47], [8, 47]]), '#fff');
+    }, { depth: 4, gloss: true });
+    // Biqueira e calcanhar
+    relief(p, WHITE, (m) => {
+      m.ellipse(51, 45, 9, 9, '#fff');
+      m.rect(38, 48, 26, 10, null);
+      m.rect(38, 30, 8, 20, null);
+    }, { depth: 2 });
+    boxRelief(p, NAVY, 7, 30, 7, 17, { depth: 2 });
+    // Gola acolchoada e língua
+    strokeRelief(p, NAVY, [[10, 17], [28, 15]], 3.6);
+    polyRelief(p, WHITE, [[26, 9], [34, 10], [38, 26], [31, 26]], { depth: 2 });
+    // Cadarço
+    for (const [x, y] of [[31, 22], [35, 26], [40, 29]] as const) {
+      p.line(x - 3, y + 4, x + 5, y, '#ffffff', 1);
+      p.line(x - 3, y + 6, x + 5, y + 2, NAVY.base, 0);
+    }
+    // Raio
+    polyRelief(p, GOLD, [[24, 25], [15, 37], [21, 37], [17, 46], [31, 33], [24, 33], [29, 26]], { depth: 1, gloss: true });
+    // Sola translúcida com LEDs
+    polyRelief(p, WHITE, [[6, 47], [58, 47], [60, 51], [57, 58], [8, 58], [5, 53]], { depth: 2 });
+    for (const [i, c] of [GOLD, PINK, GREEN, CYAN].entries()) {
+      const x = 11 + i * 12;
+      boxRelief(p, c, x, 50, 8, 5, { depth: 1, gloss: true });
+      p.rect(x + 2, 51, 3, 2, '#ffffff');
+    }
+    p.outline(PIXEL_INK, 2);
   },
 };
 
@@ -537,19 +512,22 @@ const ICON_CACHE = new Map<string, PixelRun[]>();
 
 export const ITEM_25D_KEYS: ReadonlySet<string> = new Set(Object.keys(ITEM_25D_DRAWERS));
 
+/** Desenho do ícone sem a sombra de chão (também usado na conferência de bordas). */
+export function drawItem25D(assetKey: string): PixelPainter | null {
+  const drawer = ITEM_25D_DRAWERS[assetKey];
+  if (!drawer) return null;
+  const spr = new PixelPainter(ICON_SIZE, ICON_SIZE);
+  drawer(spr);
+  if (/^(suit|belt)_/.test(assetKey)) spr.outline(PIXEL_INK, 2);
+  return spr;
+}
+
 export function getItem25DRuns(assetKey: string): PixelRun[] | null {
   const cached = ICON_CACHE.get(assetKey);
   if (cached) return cached;
-  const drawer = ITEM_25D_DRAWERS[assetKey];
-  if (!drawer) return null;
-
-  const out = new PixelPainter(32, 32);
-  // Sombra suave SEM outline preto ao redor!
-  out.blendEllipse(16, 27, 10, 2.6, 'rgba(20,16,32,0.40)');
-  const spr = new PixelPainter(32, 32);
-  drawer(spr);
-  spr.compositeOnto(out);
-  const runs = out.compileRuns();
+  const spr = drawItem25D(assetKey);
+  if (!spr) return null;
+  const runs = spr.compileRuns();
   ICON_CACHE.set(assetKey, runs);
   return runs;
 }

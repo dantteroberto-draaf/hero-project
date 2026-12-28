@@ -38,7 +38,7 @@ export const FABRIC = {
   steel: ramp('#ffffff', '#e8eff7', '#c4d0e0', '#8595b0', '#4d5a78'),
 } as const satisfies Record<string, ColorRamp5>;
 
-type Part = 'sleeve' | 'torso' | 'leg';
+export type SuitPart = 'sleeve' | 'torso' | 'leg';
 
 interface TailorContext {
   p: PixelPainter;
@@ -49,8 +49,8 @@ interface TailorContext {
   leg: (side: -1 | 1, v: number) => Point2D;
 }
 
-interface SuitPattern {
-  color: (part: Part, c: ClothPoint) => string;
+export interface SuitPattern {
+  color: (part: SuitPart, c: ClothPoint) => string;
   /** Cor da costura entre as peças. */
   seam: string;
   collar: 'round' | 'v';
@@ -356,7 +356,8 @@ const PATTERNS = {
 
 const DEFAULT_SUIT = 'suit_uniforme_pelada' satisfies keyof typeof PATTERNS;
 
-function patternOf(assetKey: string): SuitPattern {
+/** Estampa e corte de um traje, para o ícone 64×64 vestir o mesmo tecido do sprite grande. */
+export function getSuitPattern(assetKey: string): SuitPattern {
   return (PATTERNS as Record<string, SuitPattern>)[assetKey] ?? PATTERNS[DEFAULT_SUIT];
 }
 
@@ -368,7 +369,7 @@ export function drawSuitSleeve192(
   gender: HeroGender,
   assetKey: string,
 ): void {
-  const pattern = patternOf(assetKey);
+  const pattern = getSuitPattern(assetKey);
   const r = getArmRadii(gender).shoulder + 1.2;
   const cuff = {
     x: shoulder.x + (elbow.x - shoulder.x) * pattern.sleeveLength,
@@ -383,7 +384,7 @@ export function drawWornSuit192(
   gender: HeroGender,
   assetKey: string,
 ): void {
-  const pattern = patternOf(assetKey);
+  const pattern = getSuitPattern(assetKey);
   const buf = new PixelPainter(p.width, p.height);
   const flare = pattern.legFlare ?? 0;
 

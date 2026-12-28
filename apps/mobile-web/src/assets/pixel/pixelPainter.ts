@@ -148,7 +148,7 @@ export class PixelPainter {
     return this;
   }
 
-  rect(x: number, y: number, w: number, h: number, color: string): this {
+  rect(x: number, y: number, w: number, h: number, color: string | null): this {
     const x0 = Math.max(0, Math.round(x));
     const y0 = Math.max(0, Math.round(y));
     const x1 = Math.min(this.width - 1, Math.round(x + w - 1));

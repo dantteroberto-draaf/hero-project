@@ -4,7 +4,7 @@ import { PixelSpriteSvg, type PixelRun } from '../pixel/pixelEngine';
 export const KNOWN_ASSET_KEYS: ReadonlySet<string> = ITEM_25D_KEYS;
 
 /** Menor janela exibida: evita que itens baixinhos (chinelo, óculos) fiquem com pixel gigante. */
-const MIN_CROP = 24;
+const MIN_CROP = 48;
 
 interface CroppedItem {
   runs: PixelRun[];
@@ -14,13 +14,13 @@ interface CroppedItem {
 const CROP_CACHE = new Map<string, CroppedItem>();
 
 /**
- * Remove a margem vazia e a sombra de chão da grade 32×32, para o desenho do item
+ * Remove a margem vazia da grade 64×64, para o desenho do item
  * ocupar o quadro inteiro em vez de sobrar espaço em volta.
  */
 function getCroppedItem(assetKey: string): CroppedItem | null {
   const cached = CROP_CACHE.get(assetKey);
   if (cached) return cached;
-  const runs = getItem25DRuns(assetKey)?.filter((run) => !run.fill.startsWith('rgba'));
+  const runs = getItem25DRuns(assetKey);
   if (!runs?.length) return null;
 
   const left = Math.min(...runs.map((r) => r.x));
@@ -48,8 +48,8 @@ export function BespokeItemSvg({
   if (!item) return null;
   return (
     <PixelSpriteSvg
-      width={32}
-      height={32}
+      width={64}
+      height={64}
       runs={item.runs}
       viewBox={item.viewBox}
       className={className}
