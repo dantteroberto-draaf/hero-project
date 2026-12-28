@@ -247,7 +247,7 @@ export function CombatViewer({
         >
           {/* Arena background */}
           <img
-            src="/scenes/scene_duels.png"
+            src="/scenes/arena_duelos.png"
             alt=""
             className="pixel-art pointer-events-none absolute inset-0 h-full w-full object-cover opacity-85"
           />

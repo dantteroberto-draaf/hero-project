@@ -144,8 +144,12 @@ export function ComicCoverModal({
       throw new Error('SVG do herói não encontrado.');
     }
 
+    // Múltiplo exato da grade 192×256: cada pixel do sprite sai do mesmo tamanho
+    const sheet = svgEl.cloneNode(true) as SVGSVGElement;
+    sheet.setAttribute('width', '1536');
+    sheet.setAttribute('height', '2048');
     const serializer = new XMLSerializer();
-    let svgString = serializer.serializeToString(svgEl);
+    let svgString = serializer.serializeToString(sheet);
     if (!svgString.includes('xmlns=')) {
       svgString = svgString.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
     }
@@ -252,9 +256,9 @@ export function ComicCoverModal({
       ctx.fillText('MÁRCIA', 0, 34);
       ctx.restore();
 
-      // Herói pixel art centralizado em alta nitidez (sem borrão)
+      // Herói inteiro entre o cabeçalho e a caixa de nome (sem borrão)
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, 145, 210, 610, 820);
+      ctx.drawImage(img, 204, 206, 492, 656);
       ctx.imageSmoothingEnabled = true;
 
       // Caixa de nome + título
