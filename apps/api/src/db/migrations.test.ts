@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EQUIPMENT_SLOTS, type EnemyConfig } from '@hero/shared';
+import { EQUIPMENT_SLOTS, HERO_POSE_CATALOG, type EnemyConfig } from '@hero/shared';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ITEMS } from './memory-repository.js';
 
@@ -223,5 +223,14 @@ describe('supabase MVP migrations', () => {
     for (const [, oldId] of seedSql.matchAll(/'((?:chest|legs)_[a-z_]+)',\s*\n/g)) {
       expect(suitsSql).toMatch(new RegExp(`'${oldId}', '(?:suit|belt)_`));
     }
+  });
+
+  it('adds the free 3/4 pose for everyone in migration 010', () => {
+    const sql = readFileSync(resolve(migrationsDir, '010_classic_pose.sql'), 'utf-8');
+    const pose = HERO_POSE_CATALOG.find((p) => p.id === 'postura_lateral');
+    expect(pose).toMatchObject({ unlockSource: 'starter', costPilas: 0, costChurros: 0 });
+    expect(sql).toContain(`('${pose?.id}', '${pose?.name}', '${pose?.riveStateName}', 'starter')`);
+    expect(sql).toContain('INSERT INTO public.hero_poses');
+    expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
   });
 });

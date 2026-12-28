@@ -8,6 +8,7 @@ import {
   MAX_COURAGE,
   MAX_ENERGY,
   MAX_TRAINING_ENERGY,
+  STARTER_POSE_IDS,
   calculateTeamBonuses,
   type ActiveMission,
   type ActiveTraining,
@@ -1870,7 +1871,7 @@ export async function seedDevRivals(repo: GameRepository): Promise<void> {
       stats: rival.stats,
     });
 
-    await repo.unlockHeroPoses(hero.id, ['maos_na_cintura', 'bracos_cruzados'], nowIso);
+    await repo.unlockHeroPoses(hero.id, STARTER_POSE_IDS, nowIso);
 
     for (const templateId of rival.items) {
       await repo.addInventoryItem({

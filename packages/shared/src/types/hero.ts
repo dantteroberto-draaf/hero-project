@@ -2,9 +2,31 @@ export type StatKey = 'forca' | 'resistencia' | 'malandragem' | 'sorte';
 
 export type HeroGender = 'masculino' | 'feminino';
 
-export type EyeStyle = 'classico' | 'anime' | 'determinado' | 'fofo' | 'desconfiado' | 'fechado';
+export type EyeStyle =
+  | 'classico'
+  | 'anime'
+  | 'determinado'
+  | 'fofo'
+  | 'desconfiado'
+  | 'fechado'
+  | 'vesgo'
+  | 'arregalado'
+  | 'sono'
+  | 'estrela'
+  | 'piscadinha';
 
-export type MouthStyle = 'sorriso' | 'serio' | 'sorrisao' | 'malandro' | 'surpreso' | 'determinado';
+export type MouthStyle =
+  | 'sorriso'
+  | 'serio'
+  | 'sorrisao'
+  | 'malandro'
+  | 'surpreso'
+  | 'determinado'
+  | 'lingua_fora'
+  | 'dente_faltando'
+  | 'grito'
+  | 'biquinho'
+  | 'palito';
 
 export type EyebrowStyle = 'normal' | 'grossa' | 'arqueada' | 'brava' | 'fina' | 'unibrow';
 
@@ -14,7 +36,29 @@ export type NoseStyle =
   | 'pontudo'
   | 'arrebitado'
   | 'largo'
-  | 'fino';
+  | 'fino'
+  | 'gancho'
+  | 'porquinho'
+  | 'comprido'
+  | 'bolinha';
+
+export type EarStyle =
+  | 'normal'
+  | 'abano'
+  | 'pontuda'
+  | 'pequena'
+  | 'brinco_argola'
+  | 'alargador';
+
+export type BeardStyle =
+  | 'nenhuma'
+  | 'bigode_fino'
+  | 'bigode_cheio'
+  | 'cavanhaque'
+  | 'barba_por_fazer'
+  | 'barba_lenhador'
+  | 'barba_longa'
+  | 'costeletas';
 
 export type FaceShape = 'oval' | 'quadrado' | 'redondo' | 'afilado' | 'coracao';
 
@@ -36,6 +80,8 @@ export interface AvatarConfig {
   eyebrowStyle?: EyebrowStyle;
   noseStyle?: NoseStyle;
   faceShape?: FaceShape;
+  earStyle?: EarStyle;
+  beardStyle?: BeardStyle;
   showWeapon?: boolean;
   suitPrimaryColor: string;
   suitSecondaryColor: string;

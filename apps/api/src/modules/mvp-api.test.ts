@@ -69,7 +69,11 @@ describe('MVP authoritative API (all 17 routes)', () => {
       const aliceBody = createAlice.json();
       expect(aliceBody.hero.name).toBe('Capitã Boleto');
       expect(aliceBody.hero.avatarConfig.gender).toBe('feminino');
-      expect(aliceBody.unlockedPoseIds).toEqual(['maos_na_cintura', 'bracos_cruzados']);
+      expect(aliceBody.unlockedPoseIds).toEqual([
+        'maos_na_cintura',
+        'bracos_cruzados',
+        'postura_lateral',
+      ]);
       expect(aliceBody.equippedItems).toHaveLength(0);
       expect(aliceBody.effectiveStats.weaponDamage).toBe(0);
 

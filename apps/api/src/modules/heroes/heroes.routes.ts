@@ -1,6 +1,14 @@
 import {
+  AVATAR_BEARD_STYLES,
+  AVATAR_EAR_STYLES,
+  AVATAR_EYEBROW_STYLES,
+  AVATAR_EYE_STYLES,
+  AVATAR_FACE_SHAPES,
+  AVATAR_MOUTH_STYLES,
+  AVATAR_NOSE_STYLES,
   HERO_POSE_CATALOG,
   REVENGE_WINDOW_HOURS,
+  STARTER_POSE_IDS,
   calculateEffectiveStats,
   calculateMaxHp,
   calculateTeamBonuses,
@@ -20,8 +28,6 @@ import {
   loadConsolidatedHero,
 } from './hero-state.service.js';
 
-const STARTER_POSES = ['maos_na_cintura', 'bracos_cruzados'] as const;
-
 const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   gender: 'masculino',
   skinTone: '#f1c27d',
@@ -37,43 +43,20 @@ const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   suitSecondaryColor: '#38bdf8',
 };
 
-const eyeStyleSchema = z.enum([
-  'classico',
-  'anime',
-  'determinado',
-  'fofo',
-  'desconfiado',
-  'fechado',
-]);
+/** Os valores aceitos saem do mesmo catálogo que o site exibe. */
+function optionEnum<T extends string>(options: readonly { id: T }[]) {
+  return z.enum(options.map((option) => option.id) as [T, ...T[]]).optional();
+}
 
-const mouthStyleSchema = z.enum([
-  'sorriso',
-  'serio',
-  'sorrisao',
-  'malandro',
-  'surpreso',
-  'determinado',
-]);
-
-const eyebrowStyleSchema = z.enum([
-  'normal',
-  'grossa',
-  'arqueada',
-  'brava',
-  'fina',
-  'unibrow',
-]);
-
-const faceShapeSchema = z.enum(['oval', 'quadrado', 'redondo', 'afilado', 'coracao']);
-
-const noseStyleSchema = z.enum([
-  'classico',
-  'batata',
-  'pontudo',
-  'arrebitado',
-  'largo',
-  'fino',
-]);
+const faceFields = {
+  eyeStyle: optionEnum(AVATAR_EYE_STYLES),
+  mouthStyle: optionEnum(AVATAR_MOUTH_STYLES),
+  eyebrowStyle: optionEnum(AVATAR_EYEBROW_STYLES),
+  noseStyle: optionEnum(AVATAR_NOSE_STYLES),
+  faceShape: optionEnum(AVATAR_FACE_SHAPES),
+  earStyle: optionEnum(AVATAR_EAR_STYLES),
+  beardStyle: optionEnum(AVATAR_BEARD_STYLES),
+};
 
 const createHeroSchema = z.object({
   name: z
@@ -82,7 +65,10 @@ const createHeroSchema = z.object({
     .min(3, 'Nome do herói deve ter pelo menos 3 caracteres.')
     .max(24, 'Nome do herói deve ter no máximo 24 caracteres.'),
   title: z.string().trim().min(2).max(40).optional(),
-  activePoseId: z.enum(STARTER_POSES).optional(),
+  activePoseId: z
+    .string()
+    .refine((id) => STARTER_POSE_IDS.includes(id), 'Escolha uma das poses iniciais.')
+    .optional(),
   avatarConfig: z
     .object({
       gender: z.enum(['masculino', 'feminino']).optional(),
@@ -90,11 +76,7 @@ const createHeroSchema = z.object({
       hairStyle: z.string().min(1),
       hairColor: z.string().min(1),
       faceStyle: z.string().min(1),
-      eyeStyle: eyeStyleSchema.optional(),
-      mouthStyle: mouthStyleSchema.optional(),
-      eyebrowStyle: eyebrowStyleSchema.optional(),
-      noseStyle: noseStyleSchema.optional(),
-      faceShape: faceShapeSchema.optional(),
+      ...faceFields,
       showWeapon: z.boolean().optional(),
       suitPrimaryColor: z.string().min(1),
       suitSecondaryColor: z.string().min(1),
@@ -121,11 +103,7 @@ const updateAppearanceSchema = z.object({
       hairStyle: z.string().min(1).optional(),
       hairColor: z.string().min(1).optional(),
       faceStyle: z.string().min(1).optional(),
-      eyeStyle: eyeStyleSchema.optional(),
-      mouthStyle: mouthStyleSchema.optional(),
-      eyebrowStyle: eyebrowStyleSchema.optional(),
-      noseStyle: noseStyleSchema.optional(),
-      faceShape: faceShapeSchema.optional(),
+      ...faceFields,
       showWeapon: z.boolean().optional(),
       suitPrimaryColor: z.string().min(1).optional(),
       suitSecondaryColor: z.string().min(1).optional(),
@@ -170,7 +148,7 @@ export const heroesRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
       nowIso,
     });
 
-    await repo.unlockHeroPoses(hero.id, STARTER_POSES, nowIso);
+    await repo.unlockHeroPoses(hero.id, STARTER_POSE_IDS, nowIso);
 
     await repo.createHeroMessage({
       heroId: hero.id,

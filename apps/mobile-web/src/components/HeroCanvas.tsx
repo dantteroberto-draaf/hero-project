@@ -6,6 +6,7 @@ import {
   drawGripBehindWeapon192,
   drawGripOverWeapon192,
 } from '../assets/pixel/handSprites';
+import { drawHangingBeard192 } from '../assets/pixel/faceSprites';
 import {
   HERO_PIXEL_HEIGHT,
   HERO_PIXEL_WIDTH,
@@ -88,7 +89,7 @@ function tuckHairUnderHelmet(hair: PixelPainter, head: { x: number; y: number },
 
 /**
  * Personagem Ultra-Hi-Bit Pixel Art 2.5D (192×256 — 2× mais resolução!):
- * - 5 formatos de rosto, 6 olhos, 6 sobrancelhas, 6 bocas e 17 cabelos montados por mechas
+ * - 5 formatos de rosto, 11 olhos, 11 bocas, 10 narizes, orelhas, barbas e 17 cabelos montados por mechas
  * - Mãos e pés montados dedo a dedo; com arma, a palma vai atrás do cabo e os dedos por cima
  */
 export function HeroCanvas({
@@ -144,7 +145,7 @@ export function HeroCanvas({
 
     // 4. Corpo contínuo volumétrico + cabeça + formato de rosto + feições 192×256
     const bodyBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
-    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey));
+    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey), hideTopHair);
     bodyBuf.outline(PIXEL_INK, 2);
     drawFaceFeatures192(bodyBuf, sk, avatarConfig, ramps.skin, hideEyes);
     if (!headKey || hideEyes) drawScalpShine192(bodyBuf, sk, avatarConfig.hairStyle);
@@ -174,6 +175,9 @@ export function HeroCanvas({
     if (beltKey) {
       drawWornBelt192(canvas, sk, gender, beltKey);
     }
+
+    // Barba comprida cai por cima da roupa, mas os braços continuam na frente dela
+    drawHangingBeard192(canvas, sk, avatarConfig, ramps.hair);
 
     // 8. Braços que passam na frente da roupa
     if (sk.crossedArms) {

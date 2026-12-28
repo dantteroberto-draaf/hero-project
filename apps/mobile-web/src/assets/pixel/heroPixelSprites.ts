@@ -1,5 +1,7 @@
 import type {
   AvatarConfig,
+  BeardStyle,
+  EarStyle,
   EyeStyle,
   EyebrowStyle,
   FaceShape,
@@ -15,6 +17,7 @@ import {
   type Point2D,
 } from './pixelPainter';
 import { buildHairRamp } from './hairSprites';
+import { drawFaceBeard192, drawEars192, drawNewEyes192, drawNewMouth192, drawNewNose192, isNewEyeStyle } from './faceSprites';
 import { drawBareFoot192, drawHand192 } from './handSprites';
 
 export const HERO_PIXEL_WIDTH = 192;
@@ -23,6 +26,7 @@ export const HERO_PIXEL_HEIGHT = 256;
 export type HeroPoseId =
   | 'maos_na_cintura'
   | 'bracos_cruzados'
+  | 'postura_lateral'
   | 'pouso_heroi'
   | 'postura_poder'
   | 'punho_erguido'
@@ -77,6 +81,8 @@ export interface HeroSkeleton192 {
   frontLeftHand?: boolean;
   frontRightHand?: boolean;
   weaponGrip?: WeaponGrip;
+  /** Rosto girado: desloca as feições em pixels (positivo = direita da tela). */
+  faceTurn?: number;
 }
 
 const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
@@ -134,6 +140,36 @@ const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
     leftHandPose: 'fist_side',
     rightHandPose: 'fist_side',
     crossedArms: true,
+  },
+  postura_lateral: {
+    id: 'postura_lateral',
+    label: 'Postura Clássica 3/4',
+    head: { x: 97, y: 62 },
+    neckBase: { x: 96, y: 94 },
+    torsoTop: { x: 96, y: 100 },
+    torsoBottom: { x: 94, y: 148 },
+    // Lado da frente (esquerda da tela) mais baixo e aberto; o de trás recua
+    lShoulder: { x: 69, y: 106 },
+    lElbow: { x: 58, y: 133 },
+    lHand: { x: 57, y: 160 },
+    rShoulder: { x: 120, y: 102 },
+    rElbow: { x: 130, y: 128 },
+    rHand: { x: 131, y: 152 },
+    lHip: { x: 80, y: 157 },
+    lKnee: { x: 74, y: 196 },
+    lAnkle: { x: 70, y: 234 },
+    rHip: { x: 107, y: 155 },
+    rKnee: { x: 113, y: 191 },
+    rAnkle: { x: 117, y: 227 },
+    shadowCx: 94,
+    shadowCy: 239,
+    shadowRx: 46,
+    shadowRy: 9,
+    leftHandPose: 'relaxed',
+    rightHandPose: 'relaxed',
+    frontLeftHand: true,
+    frontRightHand: false,
+    faceTurn: 2,
   },
   pouso_heroi: {
     id: 'pouso_heroi',
@@ -310,6 +346,19 @@ const ARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
       headAtEnd: true,
     },
   },
+  postura_lateral: {
+    ...UNARMED_SKELETONS_192.postura_lateral,
+    lElbow: { x: 54, y: 131 },
+    lHand: { x: 48, y: 154 },
+    frontLeftHand: false,
+    weaponGrip: {
+      mode: 'one_hand',
+      handleStart: { x: 60, y: 118 },
+      handleEnd: { x: 32, y: 202 },
+      primaryHand: { x: 48, y: 154 },
+      headAtEnd: true,
+    },
+  },
   pouso_heroi: {
     ...UNARMED_SKELETONS_192.pouso_heroi,
     rElbow: { x: 144, y: 164 },
@@ -470,6 +519,8 @@ export function resolveAvatarFaceStyles(avatar: AvatarConfig): {
   eyebrowStyle: EyebrowStyle;
   noseStyle: NoseStyle;
   faceShape: FaceShape;
+  earStyle: EarStyle;
+  beardStyle: BeardStyle;
 } {
   const legacySerious = avatar.faceStyle === 'serio';
   return {
@@ -478,6 +529,8 @@ export function resolveAvatarFaceStyles(avatar: AvatarConfig): {
     eyebrowStyle: avatar.eyebrowStyle ?? (legacySerious ? 'brava' : 'normal'),
     noseStyle: avatar.noseStyle ?? 'classico',
     faceShape: avatar.faceShape ?? 'oval',
+    earStyle: avatar.earStyle ?? 'normal',
+    beardStyle: avatar.beardStyle ?? 'nenhuma',
   };
 }
 
@@ -490,10 +543,12 @@ export function drawBaseBody192(
   avatar: AvatarConfig,
   skinRamp: ColorRamp5,
   hideFeet: boolean,
+  /** Capacete ou capuz cobre as orelhas: nada pode sobrar para fora do casco. */
+  hideEars = false,
 ): void {
   const gender: HeroGender = avatar.gender === 'feminino' ? 'feminino' : 'masculino';
   const isFemale = gender === 'feminino';
-  const { faceShape } = resolveAvatarFaceStyles(avatar);
+  const { faceShape, earStyle, beardStyle } = resolveAvatarFaceStyles(avatar);
   const tb = getTorsoBounds(sk, gender);
   const thighR = 11.4;
   const kneeR = isFemale ? 9.4 : 10.0;
@@ -573,11 +628,7 @@ export function drawBaseBody192(
     headRx -= 1.2;
   }
 
-  // Orelhas com concha interna sombreada
-  p.shadedSphere(hcx - headRx + 1, hcy + 2, 5.0, 7.2, skinRamp, false);
-  p.ellipse(hcx - headRx + 1.5, hcy + 2, 2.2, 4.0, skinRamp.sh);
-  p.shadedSphere(hcx + headRx - 1, hcy + 2, 5.0, 7.2, skinRamp, false);
-  p.ellipse(hcx + headRx - 1.5, hcy + 2, 2.2, 4.0, skinRamp.sh);
+  if (!hideEars) drawEars192(p, { x: hcx, y: hcy }, headRx, earStyle, skinRamp);
 
   // Crânio / formato de rosto
   p.ellipse(hcx, hcy, headRx, headRy, skinRamp.base);
@@ -628,11 +679,12 @@ export function drawBaseBody192(
     }
   }
   p.hline(hcx - 8, hcx + 8, hcy + (faceShape === 'afilado' ? 28 : 26), skinRamp.sh);
+  drawFaceBeard192(p, sk, beardStyle, buildHairRamp(avatar.hairColor || '#1f2937'), skinRamp);
 }
 
 // =============================================================================
 // FEIÇÕES CARICATAS & AGRESSIVAS ESTILO HERO ZERO (192×256)
-// 6 olhos × 6 sobrancelhas baixas × 6 narizes × 6 bocas!
+// 11 olhos × 6 sobrancelhas × 10 narizes × 11 bocas (as opções novas ficam em faceSprites)
 // =============================================================================
 export function drawFaceFeatures192(
   p: PixelPainter,
@@ -641,7 +693,7 @@ export function drawFaceFeatures192(
   skinRamp: ColorRamp5,
   hideEyes: boolean,
 ): void {
-  const cx = sk.head.x;
+  const cx = sk.head.x + (sk.faceTurn ?? 0);
   const cy = sk.head.y;
   const isFemale = avatar.gender === 'feminino';
   const { eyeStyle, mouthStyle, eyebrowStyle, noseStyle } = resolveAvatarFaceStyles(avatar);
@@ -653,7 +705,9 @@ export function drawFaceFeatures192(
       const ex = cx + side * 10;
       const ey = cy;
 
-      if (eyeStyle === 'fechado') {
+      if (isNewEyeStyle(eyeStyle)) {
+        drawNewEyes192(p, eyeStyle, side, ex, ey, skinRamp, irisLight);
+      } else if (eyeStyle === 'fechado') {
         // Olhos fechados caricatos em risada/deboche com pés-de-galinha!
         p.line(ex - 6, ey + 2, ex - 2, ey - 2, PIXEL_INK, 1);
         p.line(ex - 2, ey - 2, ex + 2, ey - 2, PIXEL_INK, 1);
@@ -723,14 +777,15 @@ export function drawFaceFeatures192(
       }
 
       // Cílios puxados femininos
-      if (isFemale && eyeStyle !== 'fechado') {
+      const winking = eyeStyle === 'piscadinha' && side === 1;
+      if (isFemale && eyeStyle !== 'fechado' && !winking) {
         const lashX = ex + side * 6;
         p.line(lashX - side, ey - 4, lashX + side * 2, ey - 6, PIXEL_INK, 0);
         p.px(lashX + side, ey - 2, PIXEL_INK);
       }
 
       // 6 Sobrancelhas MUITO mais próximas dos olhos (browY = ey - 6!)
-      const browY = ey - 6;
+      const browY = ey - (eyeStyle === 'arregalado' ? 10 : 6);
       if (eyebrowStyle === 'grossa') {
         p.line(
           ex - 6,
@@ -792,7 +847,9 @@ export function drawFaceFeatures192(
   }
 
   // 6 Narizes caricatos selecionáveis (estilo Hero Zero!)
-  if (noseStyle === 'batata') {
+  if (drawNewNose192(p, noseStyle, cx, cy, skinRamp)) {
+    // desenhado em faceSprites
+  } else if (noseStyle === 'batata') {
     p.ellipse(cx, cy + 8, 5.6, 4.4, skinRamp.base);
     p.ellipse(cx - 1.5, cy + 6.5, 2.2, 1.5, skinRamp.hi);
     p.hline(cx - 4, cx + 4, cy + 12, skinRamp.dk);
@@ -854,7 +911,9 @@ export function drawFaceFeatures192(
 
   // 6 Bocas caricatas e agressivas estilo Hero Zero!
   const mouthCol = isFemale ? '#be123c' : PIXEL_INK;
-  if (mouthStyle === 'serio') {
+  if (drawNewMouth192(p, mouthStyle, cx, cy, mouthCol, skinRamp)) {
+    // desenhada em faceSprites
+  } else if (mouthStyle === 'serio') {
     // Carranca firme com cantos para baixo
     p.line(cx - 8, cy + 19, cx - 2, cy + 16, mouthCol, 1);
     p.hline(cx - 2, cx + 2, cy + 16, mouthCol);
