@@ -17,6 +17,7 @@ import {
   toPoints,
   type Pt,
 } from './iconKit';
+import { PARODY_ICONS } from './parodyIcons';
 import { PixelPainter, buildColorRamp5, type PixelRun } from './pixelPainter';
 
 const STEEL = FABRIC.steel;
@@ -56,7 +57,7 @@ function drapedCape(p: PixelPainter, ramp: typeof RED) {
   pleat([33, 14], [33, 53], [37, 55], ramp.hi);
 }
 
-const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = {
+const BASE_DRAWERS: Readonly<Record<string, Drawer>> = {
   // ===================== CABEÇA =====================
   head_mascara_panela: (p) => {
     // Cabo lateral
@@ -507,6 +508,8 @@ const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = {
     p.outline(PIXEL_INK, 2);
   },
 };
+
+const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = { ...BASE_DRAWERS, ...PARODY_ICONS };
 
 const ICON_CACHE = new Map<string, PixelRun[]>();
 

@@ -31,6 +31,7 @@ import {
   type TeamRankingEntry,
   type TeamRole,
 } from '@hero/shared';
+import { PARODY_ITEMS } from './parody-items.js';
 import type {
   GameRepository,
   PlayerRankingEntry,
@@ -799,6 +800,7 @@ export const DEFAULT_ITEMS: ItemTemplate[] = [
     weaponDamage: 0,
     specialEffectKey: 'crit_burn',
   },
+  ...PARODY_ITEMS,
 ];
 
 function cloneHero(hero: Hero): Hero {

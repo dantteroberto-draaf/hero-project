@@ -1,14 +1,15 @@
 import type { HeroGender } from '@hero/shared';
 import type { HeroSkeleton192 } from './heroPixelSprites';
 import { PIXEL_INK, PixelPainter, type ColorRamp5 } from './pixelPainter';
-import { FABRIC } from './suitSprites';
+import { FABRIC } from './fabric';
+import { PARODY_BELTS } from './parodyWorn';
 
 /**
  * CINTOS (slot `belt`): ocupam só a cintura e são pintados DEPOIS do traje e antes dos braços,
  * então nunca somem atrás da roupa e as mãos na cintura continuam por cima.
  */
 
-interface BeltFrame {
+export interface BeltFrame {
   p: PixelPainter;
   /** Centro da cintura e primeira linha da faixa. */
   cx: number;
@@ -19,7 +20,7 @@ interface BeltFrame {
 const BELT_HEIGHT = 9;
 
 /** Faixa que contorna a cintura: as pontas sobem um pouco, como um cinto visto de frente. */
-function band(
+export function band(
   { p, cx, top, half }: BeltFrame,
   height: number,
   colorAt: (x: number, row: number, u: number) => string,
@@ -31,7 +32,7 @@ function band(
   }
 }
 
-function strapTone(r: ColorRamp5, row: number, u: number, height: number): string {
+export function strapTone(r: ColorRamp5, row: number, u: number, height: number): string {
   if (row === 0) return u > 0.6 ? r.base : r.hi;
   if (row === height - 1) return r.dk;
   return u > 0.62 || row >= height - 3 ? r.sh : r.base;
@@ -217,7 +218,7 @@ export function drawWornBelt192(
   assetKey: string,
 ): void {
   const buf = new PixelPainter(p.width, p.height);
-  const draw = (BELTS as Record<string, (f: BeltFrame) => void>)[assetKey] ?? BELTS.belt_fivela_rodeio;
+  const draw = (BELTS as Record<string, (f: BeltFrame) => void>)[assetKey] ?? PARODY_BELTS[assetKey] ?? BELTS.belt_fivela_rodeio;
   draw({
     p: buf,
     cx: sk.torsoBottom.x,

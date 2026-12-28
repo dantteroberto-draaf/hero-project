@@ -1,5 +1,6 @@
 import type { HeroSkeleton192 } from './heroPixelSprites';
 import { PIXEL_INK, PixelPainter, buildColorRamp5, type Point2D } from './pixelPainter';
+import { PARODY_BOOTS, PARODY_CAPES, PARODY_HEADS, PARODY_WEAPONS } from './parodyWorn';
 import { drawLimb } from './spriteShapes';
 
 /**
@@ -25,6 +26,14 @@ export function drawWornCape192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   const topY = sk.torsoTop.y + 2;
   const cx = sk.torsoTop.x;
   const botY = Math.min(228, sk.torsoBottom.y + 76);
+
+  const parody = PARODY_CAPES[assetKey];
+  if (parody) {
+    parody({ p: buf, cx, topY, botY });
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
 
   if (assetKey.includes('lona')) {
     buf.poly(
@@ -120,14 +129,16 @@ export function drawWornBoots192(p: PixelPainter, sk: HeroSkeleton192, assetKey:
       x: ankle.x + out * side,
       y: ankle.y + down,
     });
-    if (assetKey.includes('luzinha')) drawLightSneaker(buf, at);
+    const parody = PARODY_BOOTS[assetKey];
+    if (parody) parody(buf, at);
+    else if (assetKey.includes('luzinha')) drawLightSneaker(buf, at);
     else drawSockSandal(buf, at);
     buf.outline(PIXEL_INK, 2);
     buf.compositeOnto(p);
   }
 }
 
-type FootPoint = (out: number, down: number) => Point2D;
+export type FootPoint = (out: number, down: number) => Point2D;
 
 /** Preenche uma faixa horizontal entre duas distâncias do tornozelo. */
 function footBand(
@@ -203,6 +214,14 @@ export function drawWornHead192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   const buf = new PixelPainter(p.width, p.height);
   const cx = sk.head.x;
   const cy = sk.head.y;
+
+  const parody = PARODY_HEADS[assetKey];
+  if (parody) {
+    parody(buf, cx, cy);
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
 
   if (assetKey.includes('capacete')) {
     buf.shadedSphere(cx, cy - 6, 31, 28, R_RED, true);
@@ -293,6 +312,23 @@ export function drawWornWeapon192(p: PixelPainter, sk: HeroSkeleton192, assetKey
   const uy = dy / len;
   const px = -uy;
   const py = ux;
+
+  const parody = PARODY_WEAPONS[assetKey];
+  if (parody) {
+    parody({
+      p: buf,
+      hand: grip.primaryHand,
+      start: s,
+      end: e,
+      dir: { x: ux, y: uy },
+      // Lado de fora do corpo, perpendicular ao cabo
+      out: px * (grip.primaryHand.x - sk.torsoTop.x) >= 0 ? { x: px, y: py } : { x: -px, y: -py },
+      pull: grip.stringHand,
+    });
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
 
   if (assetKey.includes('rodo')) {
     buf.shadedCapsule(s.x, s.y, e.x, e.y, 3.6, 3.6, R_STEEL);

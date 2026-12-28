@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EQUIPMENT_SLOTS, HERO_POSE_CATALOG, type EnemyConfig } from '@hero/shared';
+import {
+  EQUIPMENT_SLOTS,
+  HERO_POSE_CATALOG,
+  SPECIAL_EFFECT_LABELS_PT,
+  type EnemyConfig,
+} from '@hero/shared';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ITEMS } from './memory-repository.js';
+import { PARODY_ITEMS } from './parody-items.js';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(currentDir, '../../../../supabase/migrations');
@@ -209,7 +215,9 @@ describe('supabase MVP migrations', () => {
     const slotList = EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
     expect(suitsSql).toContain(`CHECK (slot IN (${slotList}))`);
 
-    const catalog = DEFAULT_ITEMS.filter((t) => t.slot === 'suit' || t.slot === 'belt');
+    const catalog = DEFAULT_ITEMS.filter(
+      (t) => (t.slot === 'suit' || t.slot === 'belt') && !PARODY_ITEMS.includes(t),
+    );
     expect(catalog).toHaveLength(12);
     for (const t of catalog) {
       expect(suitsSql).toContain(`'${t.id}'`);
@@ -232,5 +240,31 @@ describe('supabase MVP migrations', () => {
     expect(sql).toContain(`('${pose?.id}', '${pose?.name}', '${pose?.riveStateName}', 'starter')`);
     expect(sql).toContain('INSERT INTO public.hero_poses');
     expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+  });
+
+  it('seeds the parody items in migration 011, matching the in-memory catalog', () => {
+    const sql = readFileSync(resolve(migrationsDir, '011_parody_items.sql'), 'utf-8');
+    expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+    expect(PARODY_ITEMS.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(PARODY_ITEMS.map((t) => t.slot))).toEqual(new Set(EQUIPMENT_SLOTS));
+    expect(new Set(PARODY_ITEMS.map((t) => t.rarity))).toEqual(
+      new Set(['raro', 'epico', 'lendario']),
+    );
+    for (const t of PARODY_ITEMS) {
+      expect(sql).toContain(
+        [
+          `    '${t.id}',`,
+          `    '${t.name}',`,
+          `    '${t.flavorText}',`,
+          `    '${t.slot}', '${t.rarity}', 1, '${t.assetKey}',`,
+          `    ${t.baseForca}, ${t.baseResistencia}, ${t.baseMalandragem}, ${t.baseSorte}, ${t.weaponDamage},`,
+          `    '${t.specialEffectKey}'`,
+        ].join('\n'),
+      );
+      expect(SPECIAL_EFFECT_LABELS_PT[t.specialEffectKey ?? '']).toBeDefined();
+    }
+    // O catálogo inteiro (loja e drops) recebe as novidades sem repetir id
+    expect(new Set(DEFAULT_ITEMS.map((t) => t.id)).size).toBe(DEFAULT_ITEMS.length);
+    expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(PARODY_ITEMS));
   });
 });

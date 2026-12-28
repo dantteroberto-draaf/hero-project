@@ -49,6 +49,8 @@ export interface WeaponGrip {
   handleEnd: Point2D;
   primaryHand: Point2D;
   secondaryHand?: Point2D;
+  /** Arco: ponto onde a outra mão puxa a corda. */
+  stringHand?: Point2D;
   headAtEnd?: boolean;
 }
 
@@ -432,9 +434,9 @@ const ARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
 
 export const HERO_SKELETONS_192 = UNARMED_SKELETONS_192;
 
-/** Armas chatas (chinelo) são pinçadas entre polegar e dedos, sem cabo para abraçar. */
+/** Armas chatas (chinelo, calota) são pinçadas entre polegar e dedos, sem cabo para abraçar. */
 export function isFlatWeapon(weaponKey: string | null): boolean {
-  return Boolean(weaponKey?.includes('chinelo'));
+  return Boolean(weaponKey && /chinelo|calota/.test(weaponKey));
 }
 
 /** O chinelo não tem cabo para duas mãos: no lançador, ele vai na mão erguida, pronto p/ arremesso. */
@@ -451,6 +453,25 @@ const FLAT_WEAPON_LAUNCHER: HeroSkeleton192 = {
   },
 };
 
+/** Com o arco, o lançador vira pose de tiro: um braço segura, o outro puxa a corda. */
+const ARCHER_LAUNCHER: HeroSkeleton192 = {
+  ...UNARMED_SKELETONS_192.disparo_teia,
+  lElbow: { x: 58, y: 124 },
+  lHand: { x: 98, y: 112 },
+  leftHandPose: 'fist_side',
+  frontLeftHand: true,
+  rElbow: { x: 140, y: 106 },
+  rHand: { x: 154, y: 108 },
+  weaponGrip: {
+    mode: 'one_hand',
+    handleStart: { x: 150, y: 152 },
+    handleEnd: { x: 158, y: 64 },
+    primaryHand: { x: 154, y: 108 },
+    stringHand: { x: 106, y: 111 },
+    headAtEnd: true,
+  },
+};
+
 export function resolveHeroSkeleton192(
   poseId: string,
   heldWeaponKey: string | null = null,
@@ -458,6 +479,7 @@ export function resolveHeroSkeleton192(
   const key: HeroPoseId =
     poseId in UNARMED_SKELETONS_192 ? (poseId as HeroPoseId) : 'maos_na_cintura';
   if (!heldWeaponKey) return UNARMED_SKELETONS_192[key];
+  if (key === 'disparo_teia' && heldWeaponKey.includes('arco')) return ARCHER_LAUNCHER;
   if (key === 'disparo_teia' && isFlatWeapon(heldWeaponKey)) return FLAT_WEAPON_LAUNCHER;
   return ARMED_SKELETONS_192[key];
 }

@@ -114,7 +114,7 @@ export function HeroCanvas({
   const runs = useMemo(() => {
     const canvas = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
     const ramps = buildAvatarRamps(avatarConfig);
-    const hideTopHair = Boolean(headKey?.includes('capacete'));
+    const hideTopHair = Boolean(headKey && /capacete|capuz/.test(headKey));
     const armRadii = getArmRadii(gender);
     // A tampa de panela assenta no topo da cabeça: nada de cabelo atravessando o metal
     const hairTopY = headKey?.includes('panela') ? sk.head.y - 20 : 0;
