@@ -46,6 +46,7 @@ import {
   fetchPets,
   fetchRankings,
   fetchShop,
+  fetchTeamBattle,
   fetchTeamRankings,
   fetchTeamsDirectory,
   inviteToTeam,
@@ -643,5 +644,16 @@ export function useRenamePet() {
     mutationFn: ({ petId, nickname }: { petId: string; nickname: string }) =>
       renamePet(token as string, petId, nickname),
     onSuccess: invalidateAll,
+  });
+}
+
+export function useTeamBattle(battleId: string) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['team-battle', token, battleId],
+    queryFn: () => fetchTeamBattle(token as string, battleId),
+    enabled: Boolean(token),
+    // Combate resolvido não muda mais
+    staleTime: Infinity,
   });
 }

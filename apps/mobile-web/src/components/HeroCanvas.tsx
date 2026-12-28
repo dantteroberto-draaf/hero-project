@@ -37,6 +37,8 @@ export interface HeroCanvasProps {
   visualItems: readonly HeroInventoryItem[];
   className?: string;
   svgRef?: Ref<SVGSVGElement>;
+  /** Recorte da grade 192×256 (ex.: só o rosto, para retratos). */
+  viewBox?: string;
 }
 
 /**
@@ -98,6 +100,7 @@ export function HeroCanvas({
   visualItems,
   className = 'h-48 w-40',
   svgRef,
+  viewBox,
 }: HeroCanvasProps) {
   const capeKey = getSlotAssetKey(visualItems, 'cape');
   const headKey = getSlotAssetKey(visualItems, 'head');
@@ -238,7 +241,8 @@ export function HeroCanvas({
       width={HERO_PIXEL_WIDTH}
       height={HERO_PIXEL_HEIGHT}
       runs={runs}
-      className={`hero-pixel-idle ${className}`}
+      {...(viewBox ? { viewBox } : {})}
+      className={`${viewBox ? '' : 'hero-pixel-idle'} ${className}`}
       ariaLabel={`Herói Ultra-Hi-Bit 2.5D na pose ${sk.label}${isHoldingWeapon ? ' com arma' : ''}`}
     />
   );

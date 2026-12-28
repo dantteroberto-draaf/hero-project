@@ -107,6 +107,29 @@ body,
   background: linear-gradient(#fff3a6 0 2px, #facc15 2px 8px, #d9920f 8px);
 }
 
+/* Próximo da fila entrando na arena */
+@keyframes teamEnterLeft {
+  from {
+    transform: translateX(-70%);
+    opacity: 0;
+  }
+}
+
+@keyframes teamEnterRight {
+  from {
+    transform: translateX(70%);
+    opacity: 0;
+  }
+}
+
+.team-enter-left {
+  animation: teamEnterLeft 0.35s steps(6) both;
+}
+
+.team-enter-right {
+  animation: teamEnterRight 0.35s steps(6) both;
+}
+
 /* Respiração do acompanhante, em passos inteiros como o herói */
 @keyframes petIdle {
   50% {

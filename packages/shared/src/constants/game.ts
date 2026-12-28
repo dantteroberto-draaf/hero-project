@@ -280,6 +280,8 @@ export const TEAM_REGEN_PERCENT_PER_LEVEL = 5;
 export const TEAM_SKILLS_BASE_PERCENT_PER_LEVEL = 2;
 export const TEAM_MAX_UPGRADE_LEVEL = 10;
 export const TEAM_ELO_K_FACTOR = 32;
+/** Depois de ser atacado, o time fica protegido por este tempo. */
+export const TEAM_BATTLE_PROTECTION_MINUTES = 30;
 
 export const TEAM_ROLE_LABELS_PT: Readonly<Record<TeamRole, string>> = {
   lider: 'Líder',

@@ -298,4 +298,11 @@ describe('supabase MVP migrations', () => {
       );
     }
   });
+
+  it('limits scheduled team battles to one attack and one defense in migration 014', () => {
+    const sql = readFileSync(resolve(migrationsDir, '014_team_battle_rules.sql'), 'utf-8');
+    expect(sql).toMatch(/UNIQUE INDEX[^;]+\(attacker_team_id\) WHERE status = 'scheduled'/);
+    expect(sql).toMatch(/UNIQUE INDEX[^;]+\(defender_team_id\) WHERE status = 'scheduled'/);
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS resolution_claimed_at');
+  });
 });

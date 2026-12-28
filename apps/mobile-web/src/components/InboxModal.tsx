@@ -1,4 +1,5 @@
 import type { CombatLog } from '@hero/shared';
+import { TeamBattleViewer } from './TeamBattleViewer';
 import { UiIcon } from './UiIcon';
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
@@ -42,6 +43,7 @@ export function InboxModal({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [loadingReplayId, setLoadingReplayId] = useState<string | null>(null);
 
+  const [battleReplay, setBattleReplay] = useState<{ battleId: string; teamId: string } | null>(null);
   const messages = data?.messages ?? [];
   const filtered = messages.filter((msg) => {
     if (filter === 'duels') return msg.kind === 'duel_defense';
@@ -339,6 +341,25 @@ export function InboxModal({
                       </>
                     )}
 
+                    {msg.kind === 'team_battle' &&
+                      msg.metadata.phase === 'resolved' &&
+                      typeof msg.metadata.battleId === 'string' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!msg.isRead) markRead.mutate(msg.id);
+                            setBattleReplay({
+                              battleId: msg.metadata.battleId as string,
+                              teamId: String(msg.metadata.teamId ?? ''),
+                            });
+                          }}
+                          className="hq-button flex cursor-pointer items-center gap-1 bg-sky-400 px-2.5 py-1 text-[10px] text-slate-950 xl:text-[13px]"
+                        >
+                          <UiIcon name="play" /> Ver combate
+                        </button>
+                      )}
+
                     {isInvitePending && (
                       <>
                         <button
@@ -372,6 +393,14 @@ export function InboxModal({
           )}
         </div>
       </div>
+
+      {battleReplay && (
+        <TeamBattleViewer
+          battleId={battleReplay.battleId}
+          myTeamId={battleReplay.teamId}
+          onClose={() => setBattleReplay(null)}
+        />
+      )}
     </div>
   );
 }

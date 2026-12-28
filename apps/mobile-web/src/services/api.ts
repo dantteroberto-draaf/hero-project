@@ -770,3 +770,7 @@ export const equipPet = (token: string, petId: string | null) =>
 
 export const renamePet = (token: string, petId: string, nickname: string) =>
   apiFetch<PetsResponse>(`/pets/${petId}`, { token, method: 'PATCH', body: { nickname } });
+
+/** Combate com fichas e golpes, para o replay. */
+export const fetchTeamBattle = (token: string, battleId: string) =>
+  apiFetch<{ battle: TeamBattle }>(`/teams/battles/${battleId}`, { token });

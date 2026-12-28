@@ -1,3 +1,6 @@
+import type { CombatantVisualSnapshot } from './duel.js';
+import type { PetEffectKey } from './pet.js';
+
 export type TeamRole = 'lider' | 'comandante' | 'membro';
 
 export type TeamUpgradeType = 'capacity' | 'mission_rewards' | 'regen' | 'skills';
@@ -83,6 +86,30 @@ export interface TeamBattleParticipant {
   checkedInAt: string;
 }
 
+/** Ficha de quem entrou na fila, guardada uma vez só (as rodadas apontam pelo id). */
+export interface TeamBattleFighter {
+  heroId: string;
+  name: string;
+  level: number;
+  maxHp: number;
+  side: 'attacker' | 'defender';
+  visual?: CombatantVisualSnapshot;
+  petName?: string;
+}
+
+/** Golpe resumido para o replay: os campos opcionais só aparecem quando aconteceram. */
+export interface TeamBattleTurn {
+  by: 'attacker' | 'defender';
+  damage: number;
+  /** HP de cada lado depois do golpe. */
+  attackerHp: number;
+  defenderHp: number;
+  crit?: true;
+  dodge?: true;
+  luck?: string;
+  pet?: PetEffectKey;
+}
+
 export interface TeamBattleRoundLog {
   roundNumber: number;
   attackerHeroId: string;
@@ -94,6 +121,18 @@ export interface TeamBattleRoundLog {
   winnerRemainingHp: number;
   winnerMaxHp: number;
   totalTurns: number;
+  attackerHpBefore: number;
+  attackerHpAfter: number;
+  defenderHpBefore: number;
+  defenderHpAfter: number;
+  /** Dano total causado por cada lado nesta rodada. */
+  attackerDamage: number;
+  defenderDamage: number;
+  loserHeroId: string;
+  /** `decision`: acabou o limite de turnos e venceu quem tinha mais HP proporcional. */
+  finish: 'knockout' | 'decision';
+  /** Só no detalhe do combate; a lista do time vem sem os golpes. */
+  turns?: TeamBattleTurn[];
 }
 
 export interface TeamBattleLog {
@@ -108,6 +147,16 @@ export interface TeamBattleLog {
   attackerSurvivors: number;
   defenderSurvivors: number;
   rounds: TeamBattleRoundLog[];
+  mvp: TeamBattleMvp | null;
+  fighters?: TeamBattleFighter[];
+}
+
+export interface TeamBattleMvp {
+  heroId: string;
+  name: string;
+  side: 'attacker' | 'defender';
+  knockouts: number;
+  damage: number;
 }
 
 export interface TeamBattle {

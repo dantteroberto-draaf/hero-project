@@ -853,6 +853,7 @@ export function createMemoryRepository(): GameRepository {
   }>();
   const teamMessages: TeamChatMessage[] = [];
   const teamBattles = new Map<string, Omit<TeamBattle, 'attackerTeamName' | 'defenderTeamName' | 'participants'>>();
+  const teamBattleClaims = new Map<string, number>();
   const teamBattleParticipants = new Map<string, Map<string, {
     battleId: string;
     teamId: string;
@@ -1702,6 +1703,15 @@ export function createMemoryRepository(): GameRepository {
       teamBattles.set(raw.id, raw);
       teamBattleParticipants.set(raw.id, new Map());
       return hydrateBattle(raw);
+    },
+
+    async claimTeamBattleResolution(battleId, nowIso) {
+      const battle = teamBattles.get(battleId);
+      if (!battle || battle.status !== 'scheduled') return false;
+      const claimedAt = teamBattleClaims.get(battleId);
+      if (claimedAt !== undefined && Date.parse(nowIso) - claimedAt < 60_000) return false;
+      teamBattleClaims.set(battleId, Date.parse(nowIso));
+      return true;
     },
 
     async updateTeamBattle(battleId, patch) {

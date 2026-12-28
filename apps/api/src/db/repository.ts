@@ -382,6 +382,11 @@ export interface GameRepository {
   listScheduledTeamBattlesDue(nowIso: string): Promise<TeamBattle[]>;
   findTeamBattleById(battleId: string): Promise<TeamBattle | null>;
   createTeamBattle(input: CreateTeamBattleInput): Promise<TeamBattle>;
+  /**
+   * Reserva um combate vencido para ser resolvido. `false` = outra requisição já está cuidando
+   * dele (reserva vale 1 minuto, para um erro no meio não travar o combate).
+   */
+  claimTeamBattleResolution(battleId: string, nowIso: string): Promise<boolean>;
   updateTeamBattle(battleId: string, patch: TeamBattlePatch): Promise<TeamBattle>;
   addTeamBattleParticipant(input: AddTeamBattleParticipantInput): Promise<TeamBattleParticipant>;
   removeTeamBattleParticipant(battleId: string, heroId: string): Promise<void>;

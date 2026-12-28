@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateTeamBattleHonorDeltas,
+  calculateTeamBattleReward,
+  findTeamAttackBlock,
   calculateTeamBonuses,
   canKickMember,
   canManageTeam,
@@ -150,5 +152,94 @@ describe('team engine', () => {
     const deltas = calculateTeamBattleHonorDeltas(1000, 1000, true, 'combat');
     expect(deltas.attackerHonorDelta).toBeGreaterThan(0);
     expect(deltas.defenderHonorDelta).toBe(-deltas.attackerHonorDelta);
+  });
+
+  describe('fila 1v1', () => {
+    const fighter = (id: string, level: number, forca: number) => ({
+      id,
+      name: id,
+      title: '',
+      level,
+      stats: { forca, resistencia: 20, malandragem: 10, sorte: 10 },
+      weaponDamage: 0,
+    });
+    const log = simulateTeamBattle({
+      attackerTeam: { id: 'a', name: 'A' },
+      defenderTeam: { id: 'b', name: 'B' },
+      attackerFighters: [fighter('a-forte', 20, 40), fighter('a-novato', 2, 12)],
+      defenderFighters: [fighter('b-medio', 8, 20), fighter('b-chefe', 15, 24), fighter('b-novato', 1, 9)],
+      seed: 'fila',
+    });
+
+    it('entra do nível mais baixo ao mais alto', () => {
+      expect(log.fighters?.map((f) => f.heroId)).toEqual([
+        'a-novato', 'a-forte', 'b-novato', 'b-medio', 'b-chefe',
+      ]);
+      expect(log.rounds[0]).toMatchObject({ attackerHeroId: 'a-novato', defenderHeroId: 'b-novato' });
+    });
+
+    it('o vencedor segue na arena com o HP que sobrou', () => {
+      log.rounds.slice(1).forEach((round, i) => {
+        const previous = log.rounds[i]!;
+        const attackerStayed = previous.winnerHeroId === previous.attackerHeroId;
+        expect(attackerStayed ? round.attackerHeroId : round.defenderHeroId).toBe(previous.winnerHeroId);
+        expect(attackerStayed ? round.attackerHpBefore : round.defenderHpBefore).toBe(
+          previous.winnerRemainingHp,
+        );
+      });
+      const eliminated = log.rounds.map((r) => r.loserHeroId);
+      expect(new Set(eliminated).size).toBe(eliminated.length);
+    });
+
+    it('guarda golpes que batem com o HP e o dano de cada rodada', () => {
+      for (const round of log.rounds) {
+        const last = round.turns!.at(-1)!;
+        expect(last.attackerHp).toBe(round.attackerHpAfter);
+        expect(last.defenderHp).toBe(round.defenderHpAfter);
+        const dealt = round.turns!.filter((t) => t.by === 'attacker').reduce((n, t) => n + t.damage, 0);
+        expect(dealt).toBe(round.attackerDamage);
+        const loserHp =
+          round.loserHeroId === round.attackerHeroId ? round.attackerHpAfter : round.defenderHpAfter;
+        expect(round.finish).toBe(loserHp === 0 ? 'knockout' : 'decision');
+      }
+      const best = Math.max(
+        ...log.fighters!.map((f) => log.rounds.filter((r) => r.winnerHeroId === f.heroId).length),
+      );
+      expect(log.mvp?.knockouts).toBe(best);
+    });
+  });
+
+  it('limita ataques e protege quem acabou de ser atacado', () => {
+    const now = new Date('2026-12-20T15:00:00Z');
+    const battle = (
+      attackerTeamId: string,
+      defenderTeamId: string,
+      resolvedAt: string | null = null,
+    ) => ({
+      attackerTeamId,
+      defenderTeamId,
+      status: resolvedAt ? ('resolved' as const) : ('scheduled' as const),
+      resolvedAt,
+    });
+    expect(findTeamAttackBlock('a', 'b', [], now)).toBeNull();
+    expect(findTeamAttackBlock('a', 'b', [battle('a', 'c')], now)?.reason).toBe('attack_in_progress');
+    expect(findTeamAttackBlock('a', 'b', [battle('c', 'b')], now)?.reason).toBe('defender_busy');
+    // Estar se defendendo não impede de atacar
+    expect(findTeamAttackBlock('a', 'b', [battle('b', 'a')], now)).toBeNull();
+    expect(findTeamAttackBlock('a', 'b', [battle('c', 'b', '2026-12-20T14:45:00Z')], now)).toEqual({
+      reason: 'defender_protected',
+      until: '2026-12-20T15:15:00.000Z',
+    });
+    expect(findTeamAttackBlock('a', 'b', [battle('c', 'b', '2026-12-20T14:30:00Z')], now)).toBeNull();
+  });
+
+  it('paga bônus maior por vitória no braço do que por W.O. ou derrota', () => {
+    const win = calculateTeamBattleReward(10, true, 'combat');
+    const wo = calculateTeamBattleReward(10, true, 'walkover');
+    const loss = calculateTeamBattleReward(10, false, 'combat');
+    expect(win.pilas).toBeGreaterThan(wo.pilas);
+    expect(wo.pilas).toBeGreaterThan(loss.pilas);
+    expect(loss.xp).toBeGreaterThan(0);
+    expect(calculateTeamBattleReward(10, true, 'empty_defender_win')).toEqual({ xp: 0, pilas: 0 });
   });
 });

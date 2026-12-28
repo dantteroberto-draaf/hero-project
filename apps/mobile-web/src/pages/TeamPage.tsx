@@ -3,20 +3,16 @@ import {
   TEAM_ROLE_LABELS_PT,
   canKickMember,
   canManageTeam,
-  isHeroEligibleForTeamBattle,
-  type TeamBattle,
   type TeamEmblemConfig,
   type TeamRole,
 } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
 import { useState } from 'react';
+import { TeamBattlesPanel } from '../components/TeamBattlesPanel';
 import { TeamEmblem } from '../components/TeamEmblem';
-import { useCountdown } from '../hooks/useCountdown';
 import {
   useBuyTeamUpgrade,
-  useCancelTeamBattleCheckIn,
   useChangeTeamMemberRole,
-  useCheckInTeamBattle,
   useCreateTeam,
   useDonateToTeam,
   useInviteToTeam,
@@ -24,9 +20,7 @@ import {
   useKickTeamMember,
   useLeaveTeam,
   useMyTeam,
-  useResolveTeamBattle,
   useRespondTeamInvite,
-  useScheduleTeamBattle,
   useSendTeamChatMessage,
   useTeamsDirectory,
   useUpdateTeamSettings,
@@ -38,161 +32,6 @@ type TeamSubTab = 'roster_chat' | 'bank_upgrades' | 'battles';
 const EMBLEM_COLORS = ['#2563eb', '#dc2626', '#7c3aed', '#16a34a', '#ea580c', '#0891b2'];
 const EMBLEM_ACCENTS = ['#facc15', '#38bdf8', '#f8fafc', '#4ade80', '#fb7185'];
 const EMBLEM_ICONS: TeamEmblemConfig['icon'][] = ['shield', 'zap', 'trophy', 'flame', 'star'];
-
-function BattleCard({
-  battle,
-  myTeamId,
-  myHeroId,
-  myJoinedAt,
-  onCheckIn,
-  onCancelCheckIn,
-  onResolve,
-  busy,
-}: {
-  battle: TeamBattle;
-  myTeamId: string;
-  myHeroId: string;
-  myJoinedAt: string | null;
-  onCheckIn: (id: string) => void;
-  onCancelCheckIn: (id: string) => void;
-  onResolve: (id: string) => void;
-  busy: boolean;
-}) {
-  const countdown = useCountdown(battle.status === 'scheduled' ? battle.startsAt : null);
-  const amAttacker = battle.attackerTeamId === myTeamId;
-  const enemyTeamName = amAttacker ? battle.defenderTeamName : battle.attackerTeamName;
-  const myCheckedIn = battle.participants.some((p) => p.heroId === myHeroId);
-  const eligible = myJoinedAt ? isHeroEligibleForTeamBattle(myJoinedAt, battle.scheduledAt) : false;
-
-  const atkParticipants = battle.participants.filter((p) => p.teamId === battle.attackerTeamId);
-  const defParticipants = battle.participants.filter((p) => p.teamId === battle.defenderTeamId);
-  const iWon = battle.winnerTeamId === myTeamId;
-  const myHonorDelta = amAttacker ? battle.attackerHonorDelta : battle.defenderHonorDelta;
-
-  return (
-    <div className="rounded-xl border-2 border-white/15 bg-slate-900/90 p-2.5 text-white">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <UiIcon name="swords" />
-          <span className="text-xs xl:text-sm font-black">
-            {amAttacker ? 'Ataque' : 'Defesa'} vs{' '}
-            <span className="text-yellow-300">{enemyTeamName}</span>
-          </span>
-        </div>
-
-        {battle.status === 'scheduled' ? (
-          <div className="flex items-center gap-1.5">
-            <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] xl:text-[13px] font-extrabold text-amber-300">
-              {countdown.isFinished ? 'Pronto!' : `Início em ${countdown.formatted}`}
-            </span>
-            {eligible ? (
-              <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] xl:text-[13px] font-extrabold text-emerald-300">
-                Elegível
-              </span>
-            ) : (
-              <span
-                title="Você entrou no time depois que este combate foi agendado"
-                className="rounded bg-rose-500/25 px-2 py-0.5 text-[10px] xl:text-[13px] font-extrabold text-rose-300"
-              >
-                Entrou após agendamento
-              </span>
-            )}
-          </div>
-        ) : (
-          <span
-            className={`rounded px-2 py-0.5 text-[10px] xl:text-[13px] font-black ${
-              iWon ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'
-            }`}
-          >
-            {iWon ? 'VITÓRIA' : 'DERROTA'} ({myHonorDelta >= 0 ? `+${myHonorDelta}` : myHonorDelta}{' '}
-            Honra)
-          </span>
-        )}
-      </div>
-
-      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] xl:text-[13px]">
-        <div className="rounded-lg bg-slate-950/60 p-1.5">
-          <div className="font-extrabold text-sky-300">
-            {battle.attackerTeamName} ({atkParticipants.length})
-          </div>
-          <div className="truncate font-semibold text-slate-300">
-            {atkParticipants.length > 0
-              ? atkParticipants.map((p) => `${p.heroName} (Nv.${p.heroLevel})`).join(', ')
-              : 'Ninguém apresentado'}
-          </div>
-        </div>
-        <div className="rounded-lg bg-slate-950/60 p-1.5">
-          <div className="font-extrabold text-rose-300">
-            {battle.defenderTeamName} ({defParticipants.length})
-          </div>
-          <div className="truncate font-semibold text-slate-300">
-            {defParticipants.length > 0
-              ? defParticipants.map((p) => `${p.heroName} (Nv.${p.heroLevel})`).join(', ')
-              : 'Ninguém apresentado'}
-          </div>
-        </div>
-      </div>
-
-      {battle.status === 'scheduled' ? (
-        <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
-          {countdown.isFinished && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onResolve(battle.id)}
-              className="hq-button cursor-pointer bg-yellow-400 px-2.5 py-1 text-[10px] xl:text-[13px] text-slate-950"
-            >
-              Resolver Agora
-            </button>
-          )}
-          {myCheckedIn ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onCancelCheckIn(battle.id)}
-              className="hq-button cursor-pointer bg-slate-700 px-2.5 py-1 text-[10px] xl:text-[13px] text-white"
-            >
-              Cancelar Presença
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy || !eligible}
-              onClick={() => onCheckIn(battle.id)}
-              className={`hq-button px-2.5 py-1 text-[10px] xl:text-[13px] ${
-                eligible
-                  ? 'cursor-pointer bg-emerald-400 text-slate-950'
-                  : 'cursor-not-allowed bg-slate-700 text-slate-400'
-              }`}
-            >
-              Apresentar-se
-            </button>
-          )}
-        </div>
-      ) : (
-        battle.battleLog && (
-          <div className="mt-2 space-y-1 rounded-lg bg-slate-950/70 p-2 text-[10px] xl:text-[13px]">
-            <div className="font-black text-amber-300">
-              {battle.battleLog.winReason === 'walkover'
-                ? 'Vitória por W.O.!'
-                : battle.battleLog.winReason === 'empty_defender_win'
-                  ? 'Nenhum herói compareceu (defensor manteve Honra).'
-                  : `${battle.battleLog.rounds.length} rodada(s) • Sobreviventes: ${battle.battleLog.attackerSurvivors} vs ${battle.battleLog.defenderSurvivors}`}
-            </div>
-            {battle.battleLog.rounds.slice(0, 6).map((r) => (
-              <div key={r.roundNumber} className="text-slate-300">
-                R{r.roundNumber}: <strong>{r.attackerHeroName}</strong> vs{' '}
-                <strong>{r.defenderHeroName}</strong> → venceu{' '}
-                <span className="font-extrabold text-emerald-300">{r.winnerName}</span> (
-                {r.winnerRemainingHp}/{r.winnerMaxHp} HP)
-              </div>
-            ))}
-          </div>
-        )
-      )}
-    </div>
-  );
-}
 
 interface TeamPageProps {
   heroData: FullHeroPayload;
@@ -214,10 +53,6 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
   const donateToTeam = useDonateToTeam();
   const buyUpgrade = useBuyTeamUpgrade();
   const sendChat = useSendTeamChatMessage();
-  const scheduleBattle = useScheduleTeamBattle();
-  const checkInBattle = useCheckInTeamBattle();
-  const cancelCheckIn = useCancelTeamBattleCheckIn();
-  const resolveBattle = useResolveTeamBattle();
 
   const [subTab, setSubTab] = useState<TeamSubTab>('roster_chat');
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -238,8 +73,6 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
   const [chatText, setChatText] = useState('');
   const [donatePilas, setDonatePilas] = useState('100');
   const [donateChurros, setDonateChurros] = useState('0');
-  const [battleMinutes, setBattleMinutes] = useState('5');
-  const [selectedOpponentTeamId, setSelectedOpponentTeamId] = useState('');
 
   const showOk = (text: string) => setFeedback({ kind: 'ok', text });
   const showErr = (err: unknown) =>
@@ -521,8 +354,6 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
   const isOfficer = canManageTeam(myRole);
   const isLeader = myRole === 'lider';
   const opponentTeams = (directoryData?.teams ?? []).filter((t) => t.id !== team.id);
-  const activeBattleOpponent =
-    selectedOpponentTeamId || opponentTeams[0]?.id || '';
 
   return (
     <div className="flex h-full flex-col gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px] text-white">
@@ -959,98 +790,16 @@ export function TeamPage({ heroData, onOpenProfile }: TeamPageProps) {
         </div>
       )}
 
-      {/* CONTEÚDO: Combates de Time */}
       {subTab === 'battles' && (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-xl border-[2.5px] border-slate-950 bg-slate-950/80 p-3 backdrop-blur-sm">
-          {isOfficer && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-950/40 p-2">
-              <span className="text-[11px] xl:text-sm font-black text-rose-200">Agendar Combate:</span>
-              <select
-                value={activeBattleOpponent}
-                onChange={(e) => setSelectedOpponentTeamId(e.target.value)}
-                className="rounded-lg border-2 border-slate-700 bg-slate-900 px-2 py-1 text-[11px] xl:text-sm font-bold text-white"
-              >
-                {opponentTeams.length === 0 ? (
-                  <option value="">Sem times rivais</option>
-                ) : (
-                  opponentTeams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.honor} Honra)
-                    </option>
-                  ))
-                )}
-              </select>
-              <select
-                value={battleMinutes}
-                onChange={(e) => setBattleMinutes(e.target.value)}
-                className="rounded-lg border-2 border-slate-700 bg-slate-900 px-2 py-1 text-[11px] xl:text-sm font-bold text-white"
-              >
-                <option value="1">Em 1 min</option>
-                <option value="5">Em 5 min</option>
-                <option value="10">Em 10 min</option>
-                <option value="30">Em 30 min</option>
-              </select>
-              <button
-                type="button"
-                disabled={!activeBattleOpponent || scheduleBattle.isPending}
-                onClick={() =>
-                  scheduleBattle.mutate(
-                    {
-                      defenderTeamId: activeBattleOpponent,
-                      startsInMinutes: Number.parseInt(battleMinutes, 10) || 5,
-                    },
-                    {
-                      onSuccess: () => showOk('Combate agendado! Avise a equipe para se apresentar.'),
-                      onError: showErr,
-                    },
-                  )
-                }
-                className="hq-button cursor-pointer bg-rose-500 px-3 py-1 text-[10px] xl:text-[13px] text-white"
-              >
-                Desafiar Time
-              </button>
-            </div>
-          )}
-
-          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {myTeamData.battles.length === 0 ? (
-              <div className="py-8 text-center text-xs xl:text-sm font-bold text-slate-400">
-                Nenhum combate agendado ou realizado ainda.
-              </div>
-            ) : (
-              myTeamData.battles.map((b) => (
-                <BattleCard
-                  key={b.id}
-                  battle={b}
-                  myTeamId={team.id}
-                  myHeroId={heroData.hero.id}
-                  myJoinedAt={myTeamData.myJoinedAt}
-                  busy={
-                    checkInBattle.isPending || cancelCheckIn.isPending || resolveBattle.isPending
-                  }
-                  onCheckIn={(id) =>
-                    checkInBattle.mutate(id, {
-                      onSuccess: () => showOk('Você se apresentou para o combate!'),
-                      onError: showErr,
-                    })
-                  }
-                  onCancelCheckIn={(id) =>
-                    cancelCheckIn.mutate(id, {
-                      onSuccess: () => showOk('Apresentação cancelada.'),
-                      onError: showErr,
-                    })
-                  }
-                  onResolve={(id) =>
-                    resolveBattle.mutate(id, {
-                      onSuccess: () => showOk('Combate resolvido!'),
-                      onError: showErr,
-                    })
-                  }
-                />
-              ))
-            )}
-          </div>
-        </div>
+        <TeamBattlesPanel
+          team={team}
+          battles={myTeamData.battles}
+          opponents={opponentTeams}
+          isOfficer={isOfficer}
+          myHeroId={heroData.hero.id}
+          myJoinedAt={myTeamData.myJoinedAt}
+          onFeedback={(kind, text) => setFeedback({ kind, text })}
+        />
       )}
     </div>
   );

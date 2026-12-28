@@ -1891,6 +1891,19 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
       return created;
     },
 
+    async claimTeamBattleResolution(battleId, nowIso) {
+      const stale = new Date(Date.parse(nowIso) - 60_000).toISOString();
+      const { data, error } = await client
+        .from('team_battles')
+        .update({ resolution_claimed_at: nowIso })
+        .eq('id', battleId)
+        .eq('status', 'scheduled')
+        .or(`resolution_claimed_at.is.null,resolution_claimed_at.lt.${stale}`)
+        .select('id');
+      throwIfError(error);
+      return (data ?? []).length === 1;
+    },
+
     async updateTeamBattle(battleId, patch) {
       const mapped: Record<string, unknown> = {};
       if (patch.status !== undefined) mapped.status = patch.status;

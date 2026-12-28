@@ -1,5 +1,6 @@
 import {
   TEAM_BASE_CAPACITY,
+  TEAM_BATTLE_PROTECTION_MINUTES,
   TEAM_CAPACITY_PER_LEVEL,
   TEAM_ELO_K_FACTOR,
   TEAM_MAX_UPGRADE_LEVEL,
@@ -10,8 +11,11 @@ import {
 } from '../constants/game.js';
 import type {
   Team,
+  TeamBattle,
   TeamBattleLog,
+  TeamBattleMvp,
   TeamBattleRoundLog,
+  TeamBattleTurn,
   TeamBonuses,
   TeamRole,
   TeamUpgradeType,
@@ -143,6 +147,65 @@ export function calculateTeamBattleHonorDeltas(
   return { attackerHonorDelta: -delta, defenderHonorDelta: delta };
 }
 
+export interface TeamBattleReward {
+  xp: number;
+  pilas: number;
+}
+
+/** Bônus de quem se apresentou. Vitória por W.O. paga metade; se ninguém veio, não paga. */
+export function calculateTeamBattleReward(
+  heroLevel: number,
+  won: boolean,
+  winReason: TeamBattleLog['winReason'],
+): TeamBattleReward {
+  if (winReason === 'empty_defender_win') return { xp: 0, pilas: 0 };
+  const share = !won ? 0.25 : winReason === 'walkover' ? 0.5 : 1;
+  const level = Math.max(1, Math.floor(heroLevel));
+  return {
+    xp: Math.round((60 + level * 15) * share),
+    pilas: Math.round((80 + level * 20) * share),
+  };
+}
+
+export type TeamAttackBlock =
+  | { reason: 'attack_in_progress' }
+  | { reason: 'defender_busy' }
+  | { reason: 'defender_protected'; until: string };
+
+type BattleWindow = Pick<
+  TeamBattle,
+  'attackerTeamId' | 'defenderTeamId' | 'status' | 'resolvedAt'
+>;
+
+/**
+ * Regras de ataque: cada time tem no máximo 1 ataque e 1 defesa marcados ao mesmo tempo, e quem
+ * acabou de ser atacado ganha uma folga. Devolve o motivo do bloqueio ou `null` se pode atacar.
+ */
+export function findTeamAttackBlock(
+  attackerTeamId: string,
+  defenderTeamId: string,
+  battles: readonly BattleWindow[],
+  now: Date,
+): TeamAttackBlock | null {
+  const scheduled = battles.filter((b) => b.status === 'scheduled');
+  if (scheduled.some((b) => b.attackerTeamId === attackerTeamId)) {
+    return { reason: 'attack_in_progress' };
+  }
+  if (scheduled.some((b) => b.defenderTeamId === defenderTeamId)) {
+    return { reason: 'defender_busy' };
+  }
+  const lastDefense = Math.max(
+    ...battles
+      .filter((b) => b.status === 'resolved' && b.defenderTeamId === defenderTeamId && b.resolvedAt)
+      .map((b) => Date.parse(b.resolvedAt as string)),
+    -Infinity,
+  );
+  const until = lastDefense + TEAM_BATTLE_PROTECTION_MINUTES * 60_000;
+  return until > now.getTime()
+    ? { reason: 'defender_protected', until: new Date(until).toISOString() }
+    : null;
+}
+
 export interface SimulateTeamBattleInput {
   attackerTeam: { id: string; name: string };
   defenderTeam: { id: string; name: string };
@@ -151,144 +214,157 @@ export interface SimulateTeamBattleInput {
   seed: string;
 }
 
+interface QueueEntry {
+  fighter: CombatantInput;
+  side: 'attacker' | 'defender';
+  maxHp: number;
+  currentHp: number;
+  knockouts: number;
+  damage: number;
+}
+
+/** Fila do mais fraco para o mais forte: os veteranos entram por último para fechar a conta. */
+function buildQueue(fighters: readonly CombatantInput[], side: QueueEntry['side']): QueueEntry[] {
+  return [...fighters]
+    .sort((a, b) => a.level - b.level)
+    .map((fighter) => {
+      const maxHp = calculateMaxHp(fighter.stats.resistencia, fighter.level);
+      return { fighter, side, maxHp, currentHp: maxHp, knockouts: 0, damage: 0 };
+    });
+}
+
+function pickMvp(entries: readonly QueueEntry[]): TeamBattleMvp | null {
+  const [best] = [...entries].sort((a, b) => b.knockouts - a.knockouts || b.damage - a.damage);
+  if (!best || best.damage <= 0) return null;
+  return {
+    heroId: best.fighter.id,
+    name: best.fighter.name,
+    side: best.side,
+    knockouts: best.knockouts,
+    damage: best.damage,
+  };
+}
+
 /**
- * Simula combate eliminatório entre times no estilo Hero Zero:
- * os combatentes se enfrentam em fila e o vencedor permanece em campo
- * mantendo o HP restante para a próxima rodada.
+ * Combate eliminatório em fila 1v1: o vencedor continua na arena com o HP que sobrou e encara o
+ * próximo, até um dos lados ficar sem ninguém.
  */
 export function simulateTeamBattle(input: SimulateTeamBattleInput): TeamBattleLog {
-  const attackerInitialCount = input.attackerFighters.length;
-  const defenderInitialCount = input.defenderFighters.length;
+  const attackers = buildQueue(input.attackerFighters, 'attacker');
+  const defenders = buildQueue(input.defenderFighters, 'defender');
+  const everyone = [...attackers, ...defenders];
 
-  if (attackerInitialCount === 0 && defenderInitialCount === 0) {
-    return {
-      attackerTeamId: input.attackerTeam.id,
-      attackerTeamName: input.attackerTeam.name,
-      defenderTeamId: input.defenderTeam.id,
-      defenderTeamName: input.defenderTeam.name,
-      winnerTeamId: input.defenderTeam.id,
-      winReason: 'empty_defender_win',
-      attackerInitialCount: 0,
-      defenderInitialCount: 0,
-      attackerSurvivors: 0,
-      defenderSurvivors: 0,
-      rounds: [],
-    };
-  }
-
-  if (defenderInitialCount === 0) {
-    return {
-      attackerTeamId: input.attackerTeam.id,
-      attackerTeamName: input.attackerTeam.name,
-      defenderTeamId: input.defenderTeam.id,
-      defenderTeamName: input.defenderTeam.name,
-      winnerTeamId: input.attackerTeam.id,
-      winReason: 'walkover',
-      attackerInitialCount,
-      defenderInitialCount: 0,
-      attackerSurvivors: attackerInitialCount,
-      defenderSurvivors: 0,
-      rounds: [],
-    };
-  }
-
-  if (attackerInitialCount === 0) {
-    return {
-      attackerTeamId: input.attackerTeam.id,
-      attackerTeamName: input.attackerTeam.name,
-      defenderTeamId: input.defenderTeam.id,
-      defenderTeamName: input.defenderTeam.name,
-      winnerTeamId: input.defenderTeam.id,
-      winReason: 'walkover',
-      attackerInitialCount: 0,
-      defenderInitialCount,
-      attackerSurvivors: 0,
-      defenderSurvivors: defenderInitialCount,
-      rounds: [],
-    };
-  }
-
-  const rng = createSeededRng(input.seed);
-  const attackerQueue = input.attackerFighters.map((fighter) => ({
-    fighter,
-    maxHp: calculateMaxHp(fighter.stats.resistencia, fighter.level),
-    currentHp: calculateMaxHp(fighter.stats.resistencia, fighter.level),
-  }));
-  const defenderQueue = input.defenderFighters.map((fighter) => ({
-    fighter,
-    maxHp: calculateMaxHp(fighter.stats.resistencia, fighter.level),
-    currentHp: calculateMaxHp(fighter.stats.resistencia, fighter.level),
-  }));
-
-  const rounds: TeamBattleRoundLog[] = [];
-  let atkIdx = 0;
-  let defIdx = 0;
-  let roundNumber = 1;
-
-  while (atkIdx < attackerQueue.length && defIdx < defenderQueue.length) {
-    const atkEntry = attackerQueue[atkIdx]!;
-    const defEntry = defenderQueue[defIdx]!;
-
-    const log = simulateCombat(atkEntry.fighter, defEntry.fighter, {
-      rng,
-      attackerStartHp: atkEntry.currentHp,
-      defenderStartHp: defEntry.currentHp,
-    });
-
-    const lastTurn = log.turns[log.turns.length - 1];
-    const atkWonRound = log.winnerId === atkEntry.fighter.id;
-
-    if (lastTurn) {
-      if (lastTurn.attackerId === atkEntry.fighter.id) {
-        atkEntry.currentHp = lastTurn.attackerHpAfter;
-        defEntry.currentHp = lastTurn.defenderHpAfter;
-      } else {
-        defEntry.currentHp = lastTurn.attackerHpAfter;
-        atkEntry.currentHp = lastTurn.defenderHpAfter;
-      }
-    }
-
-    const winnerEntry = atkWonRound ? atkEntry : defEntry;
-    const winnerRemainingHp = Math.max(1, winnerEntry.currentHp);
-    winnerEntry.currentHp = winnerRemainingHp;
-
-    rounds.push({
-      roundNumber,
-      attackerHeroId: atkEntry.fighter.id,
-      attackerHeroName: atkEntry.fighter.name,
-      defenderHeroId: defEntry.fighter.id,
-      defenderHeroName: defEntry.fighter.name,
-      winnerHeroId: winnerEntry.fighter.id,
-      winnerName: winnerEntry.fighter.name,
-      winnerRemainingHp,
-      winnerMaxHp: winnerEntry.maxHp,
-      totalTurns: log.totalTurns,
-    });
-
-    if (atkWonRound) {
-      defIdx += 1;
-    } else {
-      atkIdx += 1;
-    }
-    roundNumber += 1;
-  }
-
-  const attackerSurvivors = attackerQueue.length - atkIdx;
-  const defenderSurvivors = defenderQueue.length - defIdx;
-  const winnerTeamId =
-    attackerSurvivors > 0 ? input.attackerTeam.id : input.defenderTeam.id;
-
-  return {
+  const result = (
+    outcome: Pick<TeamBattleLog, 'winnerTeamId' | 'winReason' | 'attackerSurvivors' | 'defenderSurvivors'>,
+    rounds: TeamBattleRoundLog[] = [],
+  ): TeamBattleLog => ({
     attackerTeamId: input.attackerTeam.id,
     attackerTeamName: input.attackerTeam.name,
     defenderTeamId: input.defenderTeam.id,
     defenderTeamName: input.defenderTeam.name,
-    winnerTeamId,
-    winReason: 'combat',
-    attackerInitialCount,
-    defenderInitialCount,
-    attackerSurvivors,
-    defenderSurvivors,
+    attackerInitialCount: attackers.length,
+    defenderInitialCount: defenders.length,
+    ...outcome,
     rounds,
-  };
+    mvp: pickMvp(everyone),
+    fighters: everyone.map(({ fighter, side, maxHp }) => ({
+      heroId: fighter.id,
+      name: fighter.name,
+      level: fighter.level,
+      maxHp,
+      side,
+      ...(fighter.visual ? { visual: fighter.visual } : {}),
+      ...(fighter.pet ? { petName: fighter.pet.name } : {}),
+    })),
+  });
+
+  if (attackers.length === 0 || defenders.length === 0) {
+    const attackerWins = attackers.length > 0;
+    return result({
+      winnerTeamId: attackerWins ? input.attackerTeam.id : input.defenderTeam.id,
+      winReason: everyone.length === 0 ? 'empty_defender_win' : 'walkover',
+      attackerSurvivors: attackers.length,
+      defenderSurvivors: defenders.length,
+    });
+  }
+
+  const rng = createSeededRng(input.seed);
+  const rounds: TeamBattleRoundLog[] = [];
+  let atkIdx = 0;
+  let defIdx = 0;
+
+  while (atkIdx < attackers.length && defIdx < defenders.length) {
+    const atk = attackers[atkIdx]!;
+    const def = defenders[defIdx]!;
+    const before = { attacker: atk.currentHp, defender: def.currentHp };
+
+    const log = simulateCombat(atk.fighter, def.fighter, {
+      rng,
+      attackerStartHp: atk.currentHp,
+      defenderStartHp: def.currentHp,
+    });
+
+    const dealt = { attacker: 0, defender: 0 };
+    const turns = log.turns.map((turn): TeamBattleTurn => {
+      const by = turn.attackerId === atk.fighter.id ? 'attacker' : 'defender';
+      dealt[by] += turn.damage;
+      [atk.currentHp, def.currentHp] =
+        by === 'attacker'
+          ? [turn.attackerHpAfter, turn.defenderHpAfter]
+          : [turn.defenderHpAfter, turn.attackerHpAfter];
+      return {
+        by,
+        damage: turn.damage,
+        attackerHp: atk.currentHp,
+        defenderHp: def.currentHp,
+        ...(turn.isCrit ? { crit: true as const } : {}),
+        ...(turn.isDodge ? { dodge: true as const } : {}),
+        ...(turn.luckEffect ? { luck: turn.luckEffect } : {}),
+        ...(turn.petEvent ? { pet: turn.petEvent.effectKey } : {}),
+      };
+    });
+
+    const attackerWon = log.winnerId === atk.fighter.id;
+    const [winner, loser] = attackerWon ? [atk, def] : [def, atk];
+    winner.currentHp = Math.max(1, winner.currentHp);
+    winner.knockouts += 1;
+    atk.damage += dealt.attacker;
+    def.damage += dealt.defender;
+
+    rounds.push({
+      roundNumber: rounds.length + 1,
+      attackerHeroId: atk.fighter.id,
+      attackerHeroName: atk.fighter.name,
+      defenderHeroId: def.fighter.id,
+      defenderHeroName: def.fighter.name,
+      winnerHeroId: winner.fighter.id,
+      winnerName: winner.fighter.name,
+      winnerRemainingHp: winner.currentHp,
+      winnerMaxHp: winner.maxHp,
+      totalTurns: log.totalTurns,
+      attackerHpBefore: before.attacker,
+      attackerHpAfter: atk.currentHp,
+      defenderHpBefore: before.defender,
+      defenderHpAfter: def.currentHp,
+      attackerDamage: dealt.attacker,
+      defenderDamage: dealt.defender,
+      loserHeroId: loser.fighter.id,
+      finish: loser.currentHp <= 0 ? 'knockout' : 'decision',
+      turns,
+    });
+
+    if (attackerWon) defIdx += 1;
+    else atkIdx += 1;
+  }
+
+  const attackerSurvivors = attackers.length - atkIdx;
+  return result(
+    {
+      winnerTeamId: attackerSurvivors > 0 ? input.attackerTeam.id : input.defenderTeam.id,
+      winReason: 'combat',
+      attackerSurvivors,
+      defenderSurvivors: defenders.length - defIdx,
+    },
+    rounds,
+  );
 }

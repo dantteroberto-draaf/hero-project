@@ -35,7 +35,9 @@ const FALLBACK_HAIRS = [
 const FALLBACK_SKINS = ['#f1c27d', '#e0ac69', '#f9d5b2', '#c68642'] as const;
 const FALLBACK_SUITS = ['#2563eb', '#dc2626', '#16a34a', '#7c3aed', '#f97316'] as const;
 
-function visualSnapshotToCanvasProps(fighter: CombatantSnapshot): {
+export function visualSnapshotToCanvasProps(
+  fighter: Pick<CombatantSnapshot, 'id' | 'level' | 'visual' | 'pet'>,
+): {
   poseId: string;
   avatarConfig: AvatarConfig;
   visualItems: HeroInventoryItem[];
