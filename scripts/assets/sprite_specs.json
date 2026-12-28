@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "styleReferencePath": "/home/dantteroberto/.gemini/antigravity/brain/22458ebf-5a5f-4eb0-83a3-ff6dbe104864/.user_uploaded/media_1797736611027_07cdf2c5.jpg",
+  "styleDirective": "Faithful to Bruno Redondo comic-book visual identity with a slightly caricatured satirical Brazilian superhero twist: crisp tapering black ink outlines, bold solid-black cel shadows, fine parallel hatching, vibrant saturated colors, flat solid #FFFFFF pure white background with zero drop shadows on the canvas, NO text, NO letters, NO numbers, NO watermarks.",
+  "heroPartAnchors": {
+    "pelvis": { "x": -28, "y": -12, "width": 56, "height": 36 },
+    "torso": { "x": -46, "y": -74, "width": 92, "height": 90 },
+    "neck": { "x": -14, "y": -16, "width": 28, "height": 24 },
+    "head_base": { "x": -34, "y": -56, "width": 68, "height": 70 },
+    "hair_curto_classico": { "x": -36, "y": -62, "width": 72, "height": 54 },
+    "hair_espetado": { "x": -36, "y": -66, "width": 72, "height": 52 },
+    "hair_black_power": { "x": -36, "y": -64, "width": 72, "height": 64 },
+    "upper_arm": { "x": -16, "y": -16, "width": 32, "height": 52 },
+    "forearm": { "x": -14, "y": -10, "width": 28, "height": 42 },
+    "hand": { "x": -12, "y": -6, "width": 24, "height": 24 },
+    "thigh": { "x": -17, "y": -14, "width": 34, "height": 60 },
+    "shin": { "x": -15, "y": -10, "width": 30, "height": 56 },
+    "boot": { "x": -16, "y": -16, "width": 38, "height": 36 }
+  },
+  "wearableAnchors": {
+    "cape_toalha_mesa_xadrez": { "x": -82, "y": -6, "width": 164, "height": 158 },
+    "cape_lona_circo_azul": { "x": -82, "y": -6, "width": 164, "height": 158 },
+    "head_mascara_panela": { "x": -36, "y": -72, "width": 72, "height": 44 },
+    "head_oculos_juliet_papelao": { "x": -30, "y": -32, "width": 60, "height": 26 },
+    "head_capacete_moto_heroi": { "x": -36, "y": -68, "width": 72, "height": 52 },
+    "suit_uniforme_pelada": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "suit_junino_remendado": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "suit_gari_reluzente": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "suit_sindico_plantao": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "suit_frevo_turbinado": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "suit_vaqueiro_cosmico": { "x": -46, "y": -66, "width": 92, "height": 150 },
+    "belt_pochete_feirante": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "belt_corda_varal": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "belt_fivela_rodeio": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "belt_ferramentas_tio": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "belt_campeao_bairro": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "belt_mil_fitinhas": { "x": -32, "y": -20, "width": 64, "height": 32 },
+    "boots_sandalia_meia_tatica": { "x": -18, "y": -16, "width": 42, "height": 36 },
+    "boots_tenis_luzinha_turbinado": { "x": -18, "y": -16, "width": 42, "height": 36 },
+    "weapon_chinelo_arremesso": { "x": -16, "y": -34, "width": 40, "height": 60, "rotation": 28 },
+    "weapon_vassoura_piacava_turbo": { "x": -24, "y": -70, "width": 62, "height": 120, "rotation": 24 },
+    "weapon_rodo_justica_cosmica": { "x": -24, "y": -70, "width": 62, "height": 120, "rotation": 24 }
+  },
+  "sheets": [
+    {
+      "id": "hero_rig_parts_base",
+      "kind": "heroParts",
+      "outputDir": "apps/mobile-web/public/hero-rig/parts",
+      "publicPrefix": "/hero-rig/parts",
+      "manifestSection": "heroParts",
+      "grid": "4x3",
+      "names": [
+        "head_base",
+        "hair_curto_classico",
+        "hair_espetado",
+        "hair_black_power",
+        "neck",
+        "torso",
+        "pelvis",
+        "upper_arm",
+        "forearm",
+        "hand",
+        "thigh",
+        "shin"
+      ],
+      "extraSingle": ["boot"],
+      "description": "Modular articulated hero body parts (neutral bald head with smirk & domino mask, 3 hair wigs separately, neck, heroic V-taper blue/yellow torso, pelvis, left upper arm, left forearm with yellow cuff, left clenched hand, left thigh, left shin) neatly spaced in a 4x3 invisible grid on flat pure #FFFFFF white background, no borders or grid lines, front-facing orthographic 2D rig view."
+    },
+    {
+      "id": "items_head_and_cape",
+      "kind": "items",
+      "outputDir": "apps/mobile-web/public/items",
+      "publicPrefix": "/items",
+      "manifestSection": "itemIcons+wearables",
+      "grid": "3x2",
+      "names": [
+        "head_mascara_panela",
+        "head_oculos_juliet_papelao",
+        "head_capacete_moto_heroi",
+        "cape_toalha_mesa_xadrez",
+        "cape_lona_circo_azul"
+      ],
+      "description": "3x2 invisible grid (last cell empty white) of satirical Brazilian superhero equipment on flat pure #FFFFFF white background: (1) silver aluminum pressure-cooker lid hat with red valve, (2) cardboard mirrored cyan Oakley Juliet sunglasses held with tape, (3) red motorcycle delivery helmet with yellow comic flames, (4) red-and-white checkered grandma tablecloth cape with tiny tomato sauce stain, (5) blue circus tarp cape with yellow trim."
+    },
+    {
+      "id": "items_suits",
+      "kind": "items",
+      "outputDir": "apps/mobile-web/public/items",
+      "publicPrefix": "/items",
+      "manifestSection": "itemIcons+wearables",
+      "grid": "3x2",
+      "names": [
+        "suit_uniforme_pelada",
+        "suit_junino_remendado",
+        "suit_gari_reluzente",
+        "suit_sindico_plantao",
+        "suit_frevo_turbinado",
+        "suit_vaqueiro_cosmico"
+      ],
+      "description": "3x2 invisible grid of satirical Brazilian superhero full-body suits (shirt and trousers in one piece) on flat pure #FFFFFF white background: (1) teal and orange striped amateur football kit with number 10 and white shorts, (2) festa junina plaid shirt with patched jeans, (3) orange street-cleaner jumpsuit with reflective bands, (4) building manager dress shirt, red tie, badge and navy trousers, (5) colorful satin frevo dancer outfit, (6) sertão cowboy leather outfit with starry purple lining."
+    },
+    {
+      "id": "items_belts",
+      "kind": "items",
+      "outputDir": "apps/mobile-web/public/items",
+      "publicPrefix": "/items",
+      "manifestSection": "itemIcons+wearables",
+      "grid": "3x2",
+      "names": [
+        "belt_pochete_feirante",
+        "belt_corda_varal",
+        "belt_fivela_rodeio",
+        "belt_ferramentas_tio",
+        "belt_campeao_bairro",
+        "belt_mil_fitinhas"
+      ],
+      "description": "3x2 invisible grid of satirical Brazilian superhero belts on flat pure #FFFFFF white background: (1) neon pink fanny pack, (2) clothesline rope with pegs, (3) leather belt with giant golden rodeo buckle, (4) tool belt, (5) neighborhood championship belt, (6) belt made of colorful wish ribbons."
+    },
+    {
+      "id": "items_weapons_and_boots",
+      "kind": "items",
+      "outputDir": "apps/mobile-web/public/items",
+      "publicPrefix": "/items",
+      "manifestSection": "itemIcons+wearables",
+      "grid": "3x2",
+      "names": [
+        "weapon_chinelo_arremesso",
+        "weapon_vassoura_piacava_turbo",
+        "weapon_rodo_justica_cosmica",
+        "boots_sandalia_meia_tatica",
+        "boots_tenis_luzinha_turbinado"
+      ],
+      "description": "3x2 invisible grid (last cell empty white) of satirical Brazilian superhero weapons and footwear on flat pure #FFFFFF white background: (1) aerodynamic light-blue rubber flip-flop sandal (chinelo) with yellow straps, (2) wooden straw broom (vassoura de piaçava) with comic flame stickers, (3) cosmic purple-and-cyan floor squeegee (rodo) with glowing gold pommel, (4) brown leather sandals worn over thick white athletic socks, (5) bright blue chunky sneakers with glowing yellow and red LED lights on the sole."
+    }
+  ],
+  "pendingMaps": [
+    {
+      "id": "centro_caotico",
+      "outputPath": "apps/mobile-web/public/regions/centro_caotico.png",
+      "regionKey": "centro_caotico",
+      "aspectRatio": "16:9",
+      "description": "Vibrant satirical Brazilian bustling downtown metropolis map (Centro Caótico) in isometric/elevated comic-book bird's-eye view, crowded avenue, bus stops, towering colorful commercial buildings, street vendors, overpass viaduct, chaotic comic traffic jam, pigeons, zero text/letters/numbers/signs."
+    }
+  ]
+}
