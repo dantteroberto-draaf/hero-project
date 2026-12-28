@@ -37,13 +37,23 @@ Depois abra `http://localhost:5173`:
 ## Como conectar ao Supabase real
 
 Quando quiser persistência real e login com e-mail/senha:
-1. Aplique `supabase/migrations/001_initial_schema.sql` e `002_seed_mvp.sql` no seu projeto Supabase (veja `supabase/README.md`).
+1. Aplique todas as migrations de `supabase/migrations/`, em ordem, no seu projeto Supabase (veja `supabase/README.md`).
 2. Copie os arquivos de exemplo e preencha suas credenciais (nunca commite `.env`):
    ```bash
    cp apps/api/.env.example apps/api/.env
    cp apps/mobile-web/.env.example apps/mobile-web/.env
    ```
-3. Rode `npm run dev` — a API e o frontend detectam automaticamente as variáveis e trocam para o modo **Supabase**.
+3. Rode `npm run dev:supabase`.
+
+## Trocar entre local e Supabase
+
+Pare o servidor (`Ctrl+C`) e suba no modo que quiser; o site acompanha a API sozinho:
+
+```bash
+npm run dev:local      # memória: 3 rivais, 9.999 Pilas e Churros, dados zeram ao reiniciar
+npm run dev:supabase   # banco real: login por e-mail, dados persistem (exige as chaves nos .env)
+npm run dev            # automático: Supabase se as chaves existirem, local se não
+```
 
 ## Comandos Principais
 

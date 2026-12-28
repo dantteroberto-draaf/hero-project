@@ -80,7 +80,7 @@ Armazena o estado principal do jogador.
 
 #### `item_templates` e `hero_inventory`
 * **`item_templates`:** Catálogo estático de itens (`id`, `name`, `flavor_text`, `slot`, `rarity`, `min_level`, `asset_key`, `base_forca`, `base_resistencia`, `base_malandragem`, `base_sorte`, `special_effect_key`).
-  * `slot`: `'head' | 'cape' | 'chest' | 'weapon' | 'legs' | 'boots'`
+  * `slot`: `'head' | 'cape' | 'suit' | 'weapon' | 'belt' | 'boots'`
   * `rarity`: `'comum' | 'raro' | 'epico' | 'lendario'`
 * **`hero_inventory`:** Instâncias pertencentes ao herói (`id`, `hero_id`, `template_id`, `item_level`, `bonus_stats jsonb`, `is_equipped boolean`, `is_transmog boolean`, `acquired_at`).
   * Separar `is_equipped` (dá status) de `is_transmog` (define visual) já deixa o sistema cosmético pronto desde o dia 1.
@@ -188,7 +188,7 @@ Para você conseguir desenvolver sem travar na parte artística:
    ```
 2. **Fase 1 (MVP rápido — Camadas SVG/PNG):**
    * Criamos 2 poses iniciais em vetor limpo (estilo HQ Pop).
-   * Cada slot (`head`, `cape`, `chest`, `weapon`, `legs`, `boots`) renderiza como camada posicionada por âncoras. Isso permite testar **todo o sistema de inventário, transmog e Capa de HQ** imediatamente.
+   * Cada slot (`head`, `cape`, `suit`, `weapon`, `belt`, `boots`) renderiza como camada posicionada por âncoras. Isso permite testar **todo o sistema de inventário, transmog e Capa de HQ** imediatamente.
 3. **Fase 2+ (Upgrade para Rive):**
    * Substituímos apenas o miolo de `<HeroCanvas />` pelo runtime `@rive-app/react-canvas` com rigging 2D. O restante do jogo (API, banco, inventário, poses) **não muda nada**.
 

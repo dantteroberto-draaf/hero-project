@@ -89,7 +89,7 @@ O jogador pode manter até **1 energético ativo de cada categoria** simultaneam
 ## 4. Diferenciais e Mecânicas de Retenção / Viralização
 
 ### 4.1. Personalização, Trajes e Poses Dinâmicas
-* **Slots de equipamento:** Cabeça/Máscara, Capa, Peitoral/Traje, Arma/Acessório de Mão, Calça/Cinto, Botas.
+* **Slots de equipamento:** Cabeça/Máscara, Capa, Traje (peça única: tronco e pernas), Arma/Acessório de Mão, Cinto, Botas.
 * **Sistema de Transmog (Visual vs. Status):** O jogador pode usar os status de um item forte mantendo a aparência de outro traje que achou mais bonito/engraçado.
 * **Poses de Herói no Menu:** O jogador escolhe poses icônicas de super-herói (ex.: *Mãos na Cintura Clássica*, *Pouso de Herói*, *Braços Cruzados*, *Pose Dramática de Anime*, *Samba/Ginga Heroica*).
 * **Abordagem técnica:** Personagem estruturado em **rigging 2D / camadas modulares** (ex.: **Rive** integrado ao React), permitindo que qualquer peça equipada acompanhe automaticamente todas as poses sem precisar redesenhar cada combinação.
