@@ -10,6 +10,7 @@ import {
 } from '@hero/shared';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ITEMS } from './memory-repository.js';
+import { HERO_KIT_ITEMS } from './hero-kit-items.js';
 import { PARODY_ITEMS } from './parody-items.js';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -217,7 +218,9 @@ describe('supabase MVP migrations', () => {
     expect(suitsSql).toContain(`CHECK (slot IN (${slotList}))`);
 
     const catalog = DEFAULT_ITEMS.filter(
-      (t) => (t.slot === 'suit' || t.slot === 'belt') && !PARODY_ITEMS.includes(t),
+      (t) => (t.slot === 'suit' || t.slot === 'belt') &&
+        !PARODY_ITEMS.includes(t) &&
+        !HERO_KIT_ITEMS.includes(t),
     );
     expect(catalog).toHaveLength(12);
     for (const t of catalog) {
@@ -267,6 +270,28 @@ describe('supabase MVP migrations', () => {
     // O catálogo inteiro (loja e drops) recebe as novidades sem repetir id
     expect(new Set(DEFAULT_ITEMS.map((t) => t.id)).size).toBe(DEFAULT_ITEMS.length);
     expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(PARODY_ITEMS));
+  });
+
+  it('seeds the generic hero line in migration 016, matching the in-memory catalog', () => {
+    const sql = readFileSync(resolve(migrationsDir, '016_hero_kit_items.sql'), 'utf-8');
+    const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+    for (const slot of ['head', 'suit', 'boots', 'cape']) {
+      expect(HERO_KIT_ITEMS.filter((t) => t.slot === slot)).toHaveLength(5);
+    }
+    for (const t of HERO_KIT_ITEMS) {
+      expect(sql).toContain(
+        [
+          `    ${text(t.id)},`,
+          `    ${text(t.name)},`,
+          `    ${text(t.flavorText)},`,
+          `    '${t.slot}', '${t.rarity}', 1, '${t.assetKey}',`,
+          `    ${t.baseForca}, ${t.baseResistencia}, ${t.baseMalandragem}, ${t.baseSorte}, 0,`,
+          `    ${t.specialEffectKey ? text(t.specialEffectKey) : 'NULL'}`,
+        ].join('\n'),
+      );
+      if (t.specialEffectKey) expect(SPECIAL_EFFECT_LABELS_PT[t.specialEffectKey]).toBeDefined();
+    }
+    expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(HERO_KIT_ITEMS));
   });
 
   it('protects achievements and their counter function in migration 012', () => {

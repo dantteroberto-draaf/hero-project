@@ -22,7 +22,7 @@ import {
   resolveHeroSkeleton192,
 } from '../assets/pixel/heroPixelSprites';
 import { PIXEL_INK, PixelPainter, PixelSpriteSvg } from '../assets/pixel/pixelEngine';
-import { drawSuitSleeve192, drawWornSuit192 } from '../assets/pixel/suitSprites';
+import { drawSuitSleeve192, drawWornSuit192, getSuitPattern } from '../assets/pixel/suitSprites';
 import { drawWornBelt192 } from '../assets/pixel/beltSprites';
 import {
   drawWornBoots192,
@@ -120,6 +120,7 @@ export function HeroCanvas({
     const ramps = buildAvatarRamps(avatarConfig);
     const hideTopHair = Boolean(headKey && /capacete|capuz/.test(headKey));
     const armRadii = getArmRadii(gender);
+    const handRamp = (suitKey && getSuitPattern(suitKey).gloves) || ramps.skin;
     // A tampa de panela assenta no topo da cabeça: nada de cabelo atravessando o metal
     const hairTopY = headKey?.includes('panela') ? sk.head.y - 20 : 0;
     const hideEyes = Boolean(headKey?.includes('juliet'));
@@ -154,7 +155,7 @@ export function HeroCanvas({
 
     // 4. Corpo contínuo volumétrico + cabeça + formato de rosto + feições 192×256
     const bodyBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
-    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey), hideTopHair);
+    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey), hideTopHair, handRamp);
     bodyBuf.outline(PIXEL_INK, 2);
     drawFaceFeatures192(bodyBuf, sk, avatarConfig, ramps.skin, hideEyes);
     if (!headKey || hideEyes) drawScalpShine192(bodyBuf, sk, avatarConfig.hairStyle);
@@ -190,8 +191,13 @@ export function HeroCanvas({
 
     // 8. Braços que passam na frente da roupa
     if (sk.crossedArms) {
-      drawCrossedArmsFront192(canvas, sk, gender, ramps.skin, (arm) => {
-        if (suitKey) drawSuitSleeve192(arm, sk.lShoulder, sk.lElbow, gender, suitKey);
+      drawCrossedArmsFront192(canvas, sk, gender, ramps.skin, handRamp, (arm, which) => {
+        if (!suitKey) return;
+        const joints =
+          which === 'over'
+            ? { shoulder: sk.lShoulder, elbow: sk.lElbow, wrist: sk.lHand }
+            : { shoulder: sk.rShoulder, elbow: sk.rElbow, wrist: sk.rHand };
+        drawSuitSleeve192(arm, joints, gender, suitKey, which === 'over' ? 'full' : 'forearm');
       });
     } else {
       for (const side of [-1, 1] as const) {
@@ -206,6 +212,13 @@ export function HeroCanvas({
           side,
           ramps.skin,
           armRadii,
+          handRamp,
+          (buf, wrist) => {
+            if (!suitKey) return;
+            const shoulder = isLeft ? sk.lShoulder : sk.rShoulder;
+            const elbow = isLeft ? sk.lElbow : sk.rElbow;
+            drawSuitSleeve192(buf, { shoulder, elbow, wrist }, gender, suitKey, 'forearm');
+          },
         );
       }
     }
@@ -223,9 +236,9 @@ export function HeroCanvas({
     // 11. Palma atrás do cabo, arma no meio, dedos e polegar por cima
     if (heldWeaponKey) {
       const style = getGripStyle(heldWeaponKey);
-      drawGripBehindWeapon192(canvas, sk, ramps.skin, armRadii.hand, style);
+      drawGripBehindWeapon192(canvas, sk, handRamp, armRadii.hand, style);
       drawWornWeapon192(canvas, sk, heldWeaponKey);
-      drawGripOverWeapon192(canvas, sk, ramps.skin, armRadii.hand, style);
+      drawGripOverWeapon192(canvas, sk, handRamp, armRadii.hand, style);
     }
 
     return canvas.compileRuns();

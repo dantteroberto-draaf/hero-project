@@ -28,6 +28,8 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.95,
     legFlare: 1.4,
     sleeveLength: 0.8,
+    longSleeve: true,
+    gloves: COPPER,
     hem: false,
     color: (part, c) => {
       if (part === 'sleeve') return shade(c.v > 0.78 ? COPPER : c.v > 0.7 ? FABRIC.steel : ENAMEL, c);
@@ -67,6 +69,8 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.96,
     legFlare: 0.4,
     sleeveLength: 0.82,
+    longSleeve: true,
+    gloves: FABRIC.purple,
     hem: false,
     color: (part, c) => {
       const groove = mod(c.y + Math.abs(mod(c.x, 12) - 6), 8) < 2;
@@ -105,6 +109,8 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.94,
     legFlare: 0.8,
     sleeveLength: 0.68,
+    longSleeve: true,
+    gloves: FABRIC.red,
     hem: true,
     color: (part, c) => {
       const bunting = [FABRIC.yellow, FABRIC.red, FABRIC.green, FABRIC.white] as const;
@@ -115,7 +121,7 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
         if (c.v < 0.92 && !(c.v > 0.84 && inFlag < 2)) return shade(bunting[mod(flag, 4)]!, c);
         return shade(NIGHT, c);
       }
-      if (part === 'sleeve' && c.v > 0.74) return shade(c.v > 0.88 ? FABRIC.red : FABRIC.white, c);
+      if (part === 'sleeve' && c.v > 0.3 && c.v < 0.44) return shade(c.v > 0.37 ? FABRIC.red : FABRIC.white, c);
       if (part === 'leg') {
         if (c.v > 0.86) return shade(bunting[mod(Math.floor((c.x + 200) / 4), 4)]!, c);
         if (Math.abs(c.u) > 0.66 && c.v > 0.12) return shade(FABRIC.yellow, c);
@@ -143,6 +149,7 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.95,
     legFlare: 0.2,
     sleeveLength: 0.84,
+    longSleeve: true,
     hem: false,
     color: (part, c) => {
       if (part === 'leg') {
@@ -185,6 +192,8 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.9,
     legFlare: 0.4,
     sleeveLength: 0.76,
+    longSleeve: true,
+    gloves: PLUM,
     hem: true,
     color: (part, c) => {
       const yarn = c.tone === 'sh' ? FABRIC.cream.sh : c.tone === 'hi' ? FABRIC.cream.spec : FABRIC.cream.base;
@@ -222,6 +231,8 @@ export const PARODY_SUITS: Readonly<Record<string, SuitPattern>> = {
     legLength: 0.95,
     legFlare: 0.6,
     sleeveLength: 0.8,
+    longSleeve: true,
+    gloves: FABRIC.green,
     hem: false,
     color: (part, c) => {
       const cloth = ramp('#7c93a3', '#3d5263', '#253443', '#18232f', '#0e161f');

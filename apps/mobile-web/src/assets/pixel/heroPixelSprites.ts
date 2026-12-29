@@ -543,6 +543,7 @@ export function drawBaseBody192(
   hideFeet: boolean,
   /** Capacete ou capuz cobre as orelhas: nada pode sobrar para fora do casco. */
   hideEars = false,
+  handRamp: ColorRamp5 = skinRamp,
 ): void {
   const gender: HeroGender = avatar.gender === 'feminino' ? 'feminino' : 'masculino';
   const isFemale = gender === 'feminino';
@@ -608,7 +609,7 @@ export function drawBaseBody192(
       const wrist = isLeft ? sk.lHand : sk.rHand;
       const pose = isLeft ? sk.leftHandPose : sk.rightHandPose;
       p.shadedCapsule(elbow.x, elbow.y, wrist.x, wrist.y, elbowR, wristR, skinRamp);
-      drawHand192(p, elbow, wrist, pose, side, skinRamp, handScale);
+      drawHand192(p, elbow, wrist, pose, side, handRamp, handScale);
     }
   }
 
@@ -1087,20 +1088,22 @@ export function drawCrossedArmsFront192(
   sk: HeroSkeleton192,
   gender: HeroGender,
   skinRamp: ColorRamp5,
-  /** Veste de novo o braço da frente, que é redesenhado por cima do traje. */
-  dressFrontArm: (arm: PixelPainter) => void,
+  handRamp: ColorRamp5,
+  /** Veste os braços, que são redesenhados por cima do traje. */
+  dressArm: (arm: PixelPainter, which: 'under' | 'over') => void,
 ): void {
   const arm = getArmRadii(gender);
   const under = new PixelPainter(p.width, p.height);
   under.shadedCapsule(sk.rElbow.x, sk.rElbow.y, sk.rHand.x, sk.rHand.y, arm.elbow, arm.wrist, skinRamp);
+  dressArm(under, 'under');
   under.outline(PIXEL_INK, 2);
   under.compositeOnto(p);
 
   const over = new PixelPainter(p.width, p.height);
   over.shadedCapsule(sk.lShoulder.x, sk.lShoulder.y, sk.lElbow.x, sk.lElbow.y, arm.shoulder, arm.elbow, skinRamp);
   over.shadedCapsule(sk.lElbow.x, sk.lElbow.y, sk.lHand.x, sk.lHand.y, arm.elbow, arm.wrist, skinRamp);
-  drawHand192(over, sk.lElbow, sk.lHand, 'hip', -1, skinRamp, arm.hand);
-  dressFrontArm(over);
+  drawHand192(over, sk.lElbow, sk.lHand, 'hip', -1, handRamp, arm.hand);
+  dressArm(over, 'over');
   over.outline(PIXEL_INK, 2);
   // Ombro continua emendado no corpo: sem traço preto acima da linha da axila
   for (let y = sk.lShoulder.y - 14; y < sk.lShoulder.y + 6; y += 1) {

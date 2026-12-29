@@ -17,6 +17,7 @@ import {
   toPoints,
   type Pt,
 } from './iconKit';
+import { HERO_KIT_ICONS } from './heroKitIcons';
 import { PARODY_ICONS } from './parodyIcons';
 import { PixelPainter, buildColorRamp5, type PixelRun } from './pixelPainter';
 
@@ -509,7 +510,7 @@ const BASE_DRAWERS: Readonly<Record<string, Drawer>> = {
   },
 };
 
-const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = { ...BASE_DRAWERS, ...PARODY_ICONS };
+const ITEM_25D_DRAWERS: Readonly<Record<string, Drawer>> = { ...BASE_DRAWERS, ...PARODY_ICONS, ...HERO_KIT_ICONS };
 
 const ICON_CACHE = new Map<string, PixelRun[]>();
 

@@ -16,6 +16,7 @@ Esta pasta guarda as migrations versionadas do banco PostgreSQL no Supabase.
 - `migrations/010_classic_pose.sql`: pose clássica 3/4 (`postura_lateral`).
 - `migrations/011_parody_items.sql`: 18 itens paródia.
 - `migrations/012_achievements.sql`, `013_pets.sql` e `014_team_battle_rules.sql`: conquistas, acompanhantes e regras dos combates de time.
+- `migrations/016_hero_kit_items.sql`: linha genérica de herói, com 5 máscaras, 5 trajes, 5 botas e 5 capas.
 
 A API desta versão depende das migrations `010` a `014`.
 

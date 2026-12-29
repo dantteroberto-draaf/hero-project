@@ -167,12 +167,17 @@ export function drawFrontForearm192(
   side: -1 | 1,
   skin: ColorRamp5,
   radii: { elbow: number; wrist: number; hand: number },
+  /** Mão de luva; sem luva, é a própria pele. */
+  handRamp: ColorRamp5 = skin,
+  /** Veste o antebraço até o pulso (manga longa). */
+  dress?: (buf: PixelPainter, wrist: Point2D) => void,
 ): void {
   const buf = new PixelPainter(p.width, p.height);
   // Com arma, `wrist` é o centro do cabo: o pulso de verdade fica uma palma antes dele
   const end = pose ? wrist : gripWrist(wrist, elbow, radii.hand);
   buf.shadedCapsule(elbow.x, elbow.y, end.x, end.y, radii.elbow, radii.wrist, skin);
-  if (pose) drawHand192(buf, elbow, wrist, pose, side, skin, radii.hand);
+  if (pose) drawHand192(buf, elbow, wrist, pose, side, handRamp, radii.hand);
+  dress?.(buf, end);
   buf.outline(PIXEL_INK, 2);
 
   const len = Math.hypot(wrist.x - elbow.x, wrist.y - elbow.y) || 1;

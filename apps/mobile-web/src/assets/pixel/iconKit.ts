@@ -1,6 +1,6 @@
 import { PIXEL_INK, PixelPainter, type ColorRamp5 } from './pixelPainter';
 import type { Pt } from './reliefKit';
-import { drawClothLimb, type ClothPoint } from './spriteShapes';
+import { drawClothLimb, drawLimb, type ClothPoint } from './spriteShapes';
 import { FABRIC, getSuitPattern } from './suitSprites';
 
 /** Moldes dos ícones de item (grade nativa 64×64, luz vinda do alto-esquerda). */
@@ -33,8 +33,22 @@ export function suitIcon(
     for (const side of [-1, 1] as const) {
       const from = { x: cx + side * 12, y: 13 };
       const reach = 0.72 + pattern.sleeveLength * 0.5;
-      const cuff = { x: cx + side * (12 + 11.6 * reach), y: 13 + 14 * reach };
+      const cuff = pattern.longSleeve
+        ? { x: cx + side * 23, y: 38 }
+        : { x: cx + side * (12 + 11.6 * reach), y: 13 + 14 * reach };
+      const { gloves } = pattern;
+      if (gloves) {
+        // Luva pendurada no fim da manga
+        const tip = { x: cx + side * 23.4, y: 44.6 };
+        drawLimb(p, [{ x: cx + side * 20.6, y: 41 }, { x: cx + side * 19.4, y: 43.6 }], 1.5, 1.3, gloves);
+        drawLimb(p, [cuff, tip], 3.8, 3.4, gloves);
+        // Separação dos dedos
+        for (const dx of [-1.4, 1.2]) p.vline(tip.x + dx, 45, 48, gloves.dk);
+      }
       drawClothLimb(p, [from, cuff], [6.4, 6], (c) => pattern.color('sleeve', c), pattern.seam);
+      if (gloves) {
+        drawClothLimb(p, [{ x: cx + side * 22.2, y: 35 }, { x: cx + side * 23, y: 40 }], [6, 4.4], (c) => (c.v < 0.3 ? gloves.hi : gloves[c.tone]), gloves.dk);
+      }
     }
 
     // Forro escuro aparecendo por dentro da gola e das mangas
