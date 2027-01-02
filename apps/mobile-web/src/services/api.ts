@@ -1,4 +1,7 @@
 import type {
+  AchievementCategoryId,
+  AchievementReward,
+  AchievementsState,
   ActiveMission,
   ActiveTraining,
   BoosterCatalogEntry,
@@ -13,9 +16,11 @@ import type {
   HeroBooster,
   HeroInventoryItem,
   HeroMessage,
+  HeroPet,
   HeroPoseCatalogItem,
   HeroStats,
   MissionTemplate,
+  PetTemplate,
   Pose,
   ShopOffer,
   StatKey,
@@ -104,6 +109,8 @@ export interface FullHeroPayload {
     streak: number;
     bestStreak: number;
   };
+  equippedPet: { assetKey: string; name: string } | null;
+  achievementsSummary: { claimableCount: number };
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
   activeMission: ActiveMissionWithTimer | null;
@@ -212,6 +219,7 @@ export interface PublicHeroProfileResponse {
   rank: number | null;
   maxHp: number;
   effectiveStats: EffectiveStatsDto;
+  equippedPet: { assetKey: string; name: string } | null;
   equippedItems: HeroInventoryItem[];
   transmogItems: HeroInventoryItem[];
   isOwnHero: boolean;
@@ -425,6 +433,12 @@ export const startMission = (token: string, templateId: string) =>
 
 export const claimMission = (token: string) =>
   apiFetch<MissionClaimResponse>('/missions/claim', { token, method: 'POST' });
+
+export const cancelMission = (token: string) =>
+  apiFetch<{ cancelledMissionId: string; hero: Hero }>('/missions/cancel', {
+    token,
+    method: 'POST',
+  });
 
 export const refillResource = (token: string, resource: 'energy' | 'courage') =>
   apiFetch<RefillResponse>('/resources/refill', {
@@ -709,3 +723,54 @@ export const deleteInboxMessage = (token: string, messageId: string) =>
 
 export const fetchDuelById = (token: string, duelId: string) =>
   apiFetch<{ duel: DuelRecord }>(`/duels/${duelId}`, { token });
+
+export interface AchievementsResponse extends AchievementsState {
+  categories: { id: AchievementCategoryId; label: string }[];
+}
+
+export interface ClaimAchievementResponse extends AchievementsState {
+  achievementId: string;
+  tier: number;
+  reward: AchievementReward;
+  levelsGained: number;
+  hero: Hero;
+}
+
+export const fetchAchievements = (token: string) =>
+  apiFetch<AchievementsResponse>('/achievements', { token });
+
+export const claimAchievement = (token: string, achievementId: string) =>
+  apiFetch<ClaimAchievementResponse>(`/achievements/${achievementId}/claim`, {
+    token,
+    method: 'POST',
+  });
+
+export interface PetEntry {
+  template: PetTemplate;
+  effect: { name: string; description: string };
+  bonusStats: HeroStats;
+  owned: HeroPet | null;
+}
+
+export interface PetsResponse {
+  unlocked: boolean;
+  unlockLevel: number;
+  pilas: number;
+  pets: PetEntry[];
+}
+
+export const fetchPets = (token: string) => apiFetch<PetsResponse>('/pets', { token });
+
+export const adoptPet = (token: string, templateId: string) =>
+  apiFetch<PetsResponse>(`/pets/${templateId}/adopt`, { token, method: 'POST' });
+
+/** `null` guarda o acompanhante atual em casa. */
+export const equipPet = (token: string, petId: string | null) =>
+  apiFetch<PetsResponse>(petId ? `/pets/${petId}/equip` : '/pets/unequip', { token, method: 'POST' });
+
+export const renamePet = (token: string, petId: string, nickname: string) =>
+  apiFetch<PetsResponse>(`/pets/${petId}`, { token, method: 'PATCH', body: { nickname } });
+
+/** Combate com fichas e golpes, para o replay. */
+export const fetchTeamBattle = (token: string, battleId: string) =>
+  apiFetch<{ battle: TeamBattle }>(`/teams/battles/${battleId}`, { token });

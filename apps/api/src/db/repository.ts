@@ -9,10 +9,12 @@ import type {
   DailyPatrolRecord,
   DuelRecord,
   Hero,
+  HeroAchievementRecord,
   HeroBooster,
   HeroInventoryItem,
   HeroMessage,
   HeroMessageKind,
+  HeroPet,
   HeroStats,
   ItemTemplate,
   MissionStatus,
@@ -309,6 +311,31 @@ export interface GameRepository {
   deleteHeroMessage(heroId: string, messageId: string): Promise<void>;
   markRevengeUsedOnMessages(heroId: string, attackerId: string): Promise<void>;
 
+  // Conquistas
+  listHeroAchievements(heroId: string): Promise<HeroAchievementRecord[]>;
+  /** Soma `amount` ao contador de cada conquista. */
+  addHeroAchievementProgress(
+    heroId: string,
+    increments: readonly { achievementId: string; amount: number }[],
+  ): Promise<void>;
+  /**
+   * Avança o tier resgatado de `fromTier` para `fromTier + 1`, guardando o progresso visto.
+   * Devolve `false` se outro resgate chegou antes (evita recompensa em dobro).
+   */
+  claimHeroAchievementTier(
+    heroId: string,
+    achievementId: string,
+    fromTier: number,
+    progress: number,
+  ): Promise<boolean>;
+
+  // Acompanhantes
+  listHeroPets(heroId: string): Promise<HeroPet[]>;
+  addHeroPet(input: { heroId: string; templateId: string; adoptedAt: string }): Promise<HeroPet>;
+  /** Deixa só este acompanhante equipado; `null` guarda todos. */
+  equipHeroPet(heroId: string, petId: string | null): Promise<void>;
+  renameHeroPet(heroId: string, petId: string, nickname: string | null): Promise<void>;
+
   // Rankings
   listPlayerRankings(limit: number, offset: number): Promise<PlayerRankingEntry[]>;
   findHeroRank(heroId: string): Promise<number | null>;
@@ -355,6 +382,11 @@ export interface GameRepository {
   listScheduledTeamBattlesDue(nowIso: string): Promise<TeamBattle[]>;
   findTeamBattleById(battleId: string): Promise<TeamBattle | null>;
   createTeamBattle(input: CreateTeamBattleInput): Promise<TeamBattle>;
+  /**
+   * Reserva um combate vencido para ser resolvido. `false` = outra requisição já está cuidando
+   * dele (reserva vale 1 minuto, para um erro no meio não travar o combate).
+   */
+  claimTeamBattleResolution(battleId: string, nowIso: string): Promise<boolean>;
   updateTeamBattle(battleId: string, patch: TeamBattlePatch): Promise<TeamBattle>;
   addTeamBattleParticipant(input: AddTeamBattleParticipantInput): Promise<TeamBattleParticipant>;
   removeTeamBattleParticipant(battleId: string, heroId: string): Promise<void>;

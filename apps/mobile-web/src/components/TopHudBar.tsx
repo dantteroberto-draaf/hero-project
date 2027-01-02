@@ -12,12 +12,20 @@ interface TopHudBarProps {
   activeTab: NavTab;
   onOpenInbox: () => void;
   onOpenPatrol: () => void;
+  onOpenAchievements: () => void;
 }
 
-export function TopHudBar({ heroData, activeTab, onOpenInbox, onOpenPatrol }: TopHudBarProps) {
+export function TopHudBar({
+  heroData,
+  activeTab,
+  onOpenInbox,
+  onOpenPatrol,
+  onOpenAchievements,
+}: TopHudBarProps) {
   const { data: health, isError } = useApiHealth();
   const { mode, signOut } = useAuth();
-  const { hero, xpToNextLevel, resources, unreadMessagesCount, patrolSummary } = heroData;
+  const { hero, xpToNextLevel, resources, unreadMessagesCount, patrolSummary, achievementsSummary } =
+    heroData;
   const xpPct = Math.min(100, Math.round((hero.xp / Math.max(1, xpToNextLevel)) * 100));
 
   return (
@@ -89,6 +97,26 @@ export function TopHudBar({ heroData, activeTab, onOpenInbox, onOpenPatrol }: To
               <span className="hud-value text-sm text-orange-300 xl:text-xl">
                 {patrolSummary.streak}
               </span>
+            </span>
+          )}
+        </button>
+
+        {/* Conquistas heroicas */}
+        <button
+          type="button"
+          onClick={onOpenAchievements}
+          title="Conquistas"
+          aria-label={
+            achievementsSummary.claimableCount > 0
+              ? `Conquistas, ${achievementsSummary.claimableCount} prêmio(s) para resgatar`
+              : 'Conquistas'
+          }
+          className="hud-sprite-button relative h-10 w-10 shrink-0 xl:h-15 xl:w-15"
+        >
+          <UiIcon name="hudMedal" className="h-10 w-10 xl:h-15 xl:w-15" />
+          {achievementsSummary.claimableCount > 0 && (
+            <span className="hud-count hud-count-blink bg-yellow-400 text-slate-950">
+              {achievementsSummary.claimableCount > 9 ? '9+' : achievementsSummary.claimableCount}
             </span>
           )}
         </button>

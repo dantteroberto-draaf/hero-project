@@ -1,5 +1,7 @@
 import type {
   AvatarConfig,
+  BeardStyle,
+  EarStyle,
   EyeStyle,
   EyebrowStyle,
   FaceShape,
@@ -15,6 +17,7 @@ import {
   type Point2D,
 } from './pixelPainter';
 import { buildHairRamp } from './hairSprites';
+import { drawFaceBeard192, drawEars192, drawNewEyes192, drawNewMouth192, drawNewNose192, isNewEyeStyle } from './faceSprites';
 import { drawBareFoot192, drawHand192 } from './handSprites';
 
 export const HERO_PIXEL_WIDTH = 192;
@@ -23,6 +26,7 @@ export const HERO_PIXEL_HEIGHT = 256;
 export type HeroPoseId =
   | 'maos_na_cintura'
   | 'bracos_cruzados'
+  | 'postura_lateral'
   | 'pouso_heroi'
   | 'postura_poder'
   | 'punho_erguido'
@@ -45,6 +49,8 @@ export interface WeaponGrip {
   handleEnd: Point2D;
   primaryHand: Point2D;
   secondaryHand?: Point2D;
+  /** Arco: ponto onde a outra mão puxa a corda. */
+  stringHand?: Point2D;
   headAtEnd?: boolean;
 }
 
@@ -77,6 +83,8 @@ export interface HeroSkeleton192 {
   frontLeftHand?: boolean;
   frontRightHand?: boolean;
   weaponGrip?: WeaponGrip;
+  /** Rosto girado: desloca as feições em pixels (positivo = direita da tela). */
+  faceTurn?: number;
 }
 
 const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
@@ -134,6 +142,36 @@ const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
     leftHandPose: 'fist_side',
     rightHandPose: 'fist_side',
     crossedArms: true,
+  },
+  postura_lateral: {
+    id: 'postura_lateral',
+    label: 'Postura Clássica 3/4',
+    head: { x: 97, y: 62 },
+    neckBase: { x: 96, y: 94 },
+    torsoTop: { x: 96, y: 100 },
+    torsoBottom: { x: 94, y: 148 },
+    // Lado da frente (esquerda da tela) mais baixo e aberto; o de trás recua
+    lShoulder: { x: 69, y: 106 },
+    lElbow: { x: 58, y: 133 },
+    lHand: { x: 57, y: 160 },
+    rShoulder: { x: 120, y: 102 },
+    rElbow: { x: 130, y: 128 },
+    rHand: { x: 131, y: 152 },
+    lHip: { x: 80, y: 157 },
+    lKnee: { x: 74, y: 196 },
+    lAnkle: { x: 70, y: 234 },
+    rHip: { x: 107, y: 155 },
+    rKnee: { x: 113, y: 191 },
+    rAnkle: { x: 117, y: 227 },
+    shadowCx: 94,
+    shadowCy: 239,
+    shadowRx: 46,
+    shadowRy: 9,
+    leftHandPose: 'relaxed',
+    rightHandPose: 'relaxed',
+    frontLeftHand: true,
+    frontRightHand: false,
+    faceTurn: 2,
   },
   pouso_heroi: {
     id: 'pouso_heroi',
@@ -277,115 +315,104 @@ const UNARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
   },
 };
 
+/** Cabo que passa pela mão: `back` pixels para o pé da arma e `front` para a ponta. */
+function gripAt(hand: Point2D, tilt: Point2D, back: number, front: number): WeaponGrip {
+  const len = Math.hypot(tilt.x, tilt.y) || 1;
+  const d = { x: tilt.x / len, y: tilt.y / len };
+  return {
+    mode: 'one_hand',
+    handleStart: { x: hand.x - d.x * back, y: hand.y - d.y * back },
+    handleEnd: { x: hand.x + d.x * front, y: hand.y + d.y * front },
+    primaryHand: hand,
+    headAtEnd: true,
+  };
+}
+
+/**
+ * Poses com arma. O cabo cruza a palma: quando ele fica em pé, o antebraço vem quase deitado;
+ * com o braço solto, a mão segura perto do pé do cabo e a arma pende para fora.
+ */
 const ARMED_SKELETONS_192: Readonly<Record<HeroPoseId, HeroSkeleton192>> = {
   maos_na_cintura: {
     ...UNARMED_SKELETONS_192.maos_na_cintura,
-    rElbow: { x: 140, y: 126 },
-    rHand: { x: 148, y: 144 },
+    rElbow: { x: 138, y: 131 },
+    rHand: { x: 161, y: 119 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 142, y: 188 },
-      handleEnd: { x: 156, y: 84 },
-      primaryHand: { x: 148, y: 144 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 119 }, { x: 0.07, y: -1 }, 48, 58),
   },
   bracos_cruzados: {
     ...UNARMED_SKELETONS_192.bracos_cruzados,
     crossedArms: false,
-    lElbow: { x: 58, y: 132 },
-    lHand: { x: 104, y: 134 },
-    leftHandPose: 'hip',
-    rElbow: { x: 146, y: 124 },
-    rHand: { x: 134, y: 100 },
+    lElbow: { x: 56, y: 131 },
+    lHand: { x: 100, y: 136 },
+    leftHandPose: 'fist_side',
+    rElbow: { x: 140, y: 131 },
+    rHand: { x: 158, y: 111 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 121, y: 127 },
-      handleEnd: { x: 157, y: 50 },
-      primaryHand: { x: 134, y: 100 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 158, y: 111 }, { x: 0.12, y: -1 }, 36, 54),
+  },
+  postura_lateral: {
+    ...UNARMED_SKELETONS_192.postura_lateral,
+    lElbow: { x: 50, y: 131 },
+    lHand: { x: 52, y: 161 },
+    frontLeftHand: false,
+    weaponGrip: gripAt({ x: 52, y: 161 }, { x: -0.5, y: 0.866 }, 16, 42),
   },
   pouso_heroi: {
     ...UNARMED_SKELETONS_192.pouso_heroi,
-    rElbow: { x: 144, y: 164 },
-    rHand: { x: 156, y: 142 },
+    rElbow: { x: 142, y: 166 },
+    rHand: { x: 161, y: 149 },
     frontLeftHand: true,
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 150, y: 184 },
-      handleEnd: { x: 162, y: 98 },
-      primaryHand: { x: 156, y: 142 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 149 }, { x: 0.07, y: -1 }, 42, 50),
   },
   postura_poder: {
     ...UNARMED_SKELETONS_192.postura_poder,
-    rElbow: { x: 142, y: 124 },
-    rHand: { x: 144, y: 144 },
+    rElbow: { x: 138, y: 128 },
+    rHand: { x: 161, y: 126 },
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 136, y: 184 },
-      handleEnd: { x: 154, y: 86 },
-      primaryHand: { x: 144, y: 144 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 161, y: 126 }, { x: 0.08, y: -1 }, 44, 58),
   },
   punho_erguido: {
     ...UNARMED_SKELETONS_192.punho_erguido,
-    lElbow: { x: 46, y: 122 },
-    lHand: { x: 52, y: 90 },
+    lElbow: { x: 48, y: 124 },
+    lHand: { x: 31, y: 97 },
     frontLeftHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 67, y: 126 },
-      handleEnd: { x: 35, y: 48 },
-      primaryHand: { x: 52, y: 90 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 31, y: 97 }, { x: 0.2, y: -1 }, 38, 54),
   },
   disparo_teia: {
     ...UNARMED_SKELETONS_192.disparo_teia,
-    lElbow: { x: 56, y: 130 },
-    lHand: { x: 72, y: 128 },
-    rElbow: { x: 132, y: 120 },
-    rHand: { x: 110, y: 112 },
+    lElbow: { x: 50, y: 128 },
+    lHand: { x: 76, y: 135 },
+    rElbow: { x: 146, y: 124 },
+    rHand: { x: 118, y: 114 },
     frontLeftHand: false,
     frontRightHand: false,
     weaponGrip: {
+      ...gripAt({ x: 118, y: 114 }, { x: 2, y: -1 }, 76, 44),
       mode: 'two_hand',
-      handleStart: { x: 44, y: 140 },
-      handleEnd: { x: 156, y: 84 },
-      primaryHand: { x: 110, y: 112 },
-      secondaryHand: { x: 72, y: 128 },
-      headAtEnd: true,
+      secondaryHand: { x: 76, y: 135 },
     },
   },
   levitacao_heroica: {
     ...UNARMED_SKELETONS_192.levitacao_heroica,
-    rHand: { x: 148, y: 108 },
+    rElbow: { x: 140, y: 128 },
+    rHand: { x: 160, y: 112 },
     frontRightHand: false,
-    weaponGrip: {
-      mode: 'one_hand',
-      handleStart: { x: 140, y: 140 },
-      handleEnd: { x: 158, y: 56 },
-      primaryHand: { x: 148, y: 108 },
-      headAtEnd: true,
-    },
+    weaponGrip: gripAt({ x: 160, y: 112 }, { x: 0.09, y: -1 }, 36, 54),
   },
 };
 
 export const HERO_SKELETONS_192 = UNARMED_SKELETONS_192;
 
-/** Armas chatas (chinelo) são pinçadas entre polegar e dedos, sem cabo para abraçar. */
-export function isFlatWeapon(weaponKey: string | null): boolean {
-  return Boolean(weaponKey?.includes('chinelo'));
+export type GripStyle = 'handle' | 'pinch' | 'shield';
+
+/** Cabo é abraçado; chinelo é pinçado entre polegar e dedos; calota vai presa no braço. */
+export function getGripStyle(weaponKey: string): GripStyle {
+  if (weaponKey.includes('calota')) return 'shield';
+  return weaponKey.includes('chinelo') ? 'pinch' : 'handle';
 }
 
 /** O chinelo não tem cabo para duas mãos: no lançador, ele vai na mão erguida, pronto p/ arremesso. */
@@ -402,6 +429,25 @@ const FLAT_WEAPON_LAUNCHER: HeroSkeleton192 = {
   },
 };
 
+/** Com o arco, o lançador vira pose de tiro: um braço segura, o outro puxa a corda. */
+const ARCHER_LAUNCHER: HeroSkeleton192 = {
+  ...UNARMED_SKELETONS_192.disparo_teia,
+  lElbow: { x: 58, y: 124 },
+  lHand: { x: 98, y: 112 },
+  leftHandPose: 'fist_side',
+  frontLeftHand: true,
+  rElbow: { x: 140, y: 106 },
+  rHand: { x: 154, y: 108 },
+  weaponGrip: {
+    mode: 'one_hand',
+    handleStart: { x: 150, y: 152 },
+    handleEnd: { x: 158, y: 64 },
+    primaryHand: { x: 154, y: 108 },
+    stringHand: { x: 106, y: 111 },
+    headAtEnd: true,
+  },
+};
+
 export function resolveHeroSkeleton192(
   poseId: string,
   heldWeaponKey: string | null = null,
@@ -409,7 +455,8 @@ export function resolveHeroSkeleton192(
   const key: HeroPoseId =
     poseId in UNARMED_SKELETONS_192 ? (poseId as HeroPoseId) : 'maos_na_cintura';
   if (!heldWeaponKey) return UNARMED_SKELETONS_192[key];
-  if (key === 'disparo_teia' && isFlatWeapon(heldWeaponKey)) return FLAT_WEAPON_LAUNCHER;
+  if (key === 'disparo_teia' && heldWeaponKey.includes('arco')) return ARCHER_LAUNCHER;
+  if (key === 'disparo_teia' && getGripStyle(heldWeaponKey) !== 'handle') return FLAT_WEAPON_LAUNCHER;
   return ARMED_SKELETONS_192[key];
 }
 
@@ -470,6 +517,8 @@ export function resolveAvatarFaceStyles(avatar: AvatarConfig): {
   eyebrowStyle: EyebrowStyle;
   noseStyle: NoseStyle;
   faceShape: FaceShape;
+  earStyle: EarStyle;
+  beardStyle: BeardStyle;
 } {
   const legacySerious = avatar.faceStyle === 'serio';
   return {
@@ -478,6 +527,8 @@ export function resolveAvatarFaceStyles(avatar: AvatarConfig): {
     eyebrowStyle: avatar.eyebrowStyle ?? (legacySerious ? 'brava' : 'normal'),
     noseStyle: avatar.noseStyle ?? 'classico',
     faceShape: avatar.faceShape ?? 'oval',
+    earStyle: avatar.earStyle ?? 'normal',
+    beardStyle: avatar.beardStyle ?? 'nenhuma',
   };
 }
 
@@ -490,10 +541,13 @@ export function drawBaseBody192(
   avatar: AvatarConfig,
   skinRamp: ColorRamp5,
   hideFeet: boolean,
+  /** Capacete ou capuz cobre as orelhas: nada pode sobrar para fora do casco. */
+  hideEars = false,
+  handRamp: ColorRamp5 = skinRamp,
 ): void {
   const gender: HeroGender = avatar.gender === 'feminino' ? 'feminino' : 'masculino';
   const isFemale = gender === 'feminino';
-  const { faceShape } = resolveAvatarFaceStyles(avatar);
+  const { faceShape, earStyle, beardStyle } = resolveAvatarFaceStyles(avatar);
   const tb = getTorsoBounds(sk, gender);
   const thighR = 11.4;
   const kneeR = isFemale ? 9.4 : 10.0;
@@ -555,7 +609,7 @@ export function drawBaseBody192(
       const wrist = isLeft ? sk.lHand : sk.rHand;
       const pose = isLeft ? sk.leftHandPose : sk.rightHandPose;
       p.shadedCapsule(elbow.x, elbow.y, wrist.x, wrist.y, elbowR, wristR, skinRamp);
-      drawHand192(p, elbow, wrist, pose, side, skinRamp, handScale);
+      drawHand192(p, elbow, wrist, pose, side, handRamp, handScale);
     }
   }
 
@@ -573,11 +627,7 @@ export function drawBaseBody192(
     headRx -= 1.2;
   }
 
-  // Orelhas com concha interna sombreada
-  p.shadedSphere(hcx - headRx + 1, hcy + 2, 5.0, 7.2, skinRamp, false);
-  p.ellipse(hcx - headRx + 1.5, hcy + 2, 2.2, 4.0, skinRamp.sh);
-  p.shadedSphere(hcx + headRx - 1, hcy + 2, 5.0, 7.2, skinRamp, false);
-  p.ellipse(hcx + headRx - 1.5, hcy + 2, 2.2, 4.0, skinRamp.sh);
+  if (!hideEars) drawEars192(p, { x: hcx, y: hcy }, headRx, earStyle, skinRamp);
 
   // Crânio / formato de rosto
   p.ellipse(hcx, hcy, headRx, headRy, skinRamp.base);
@@ -628,11 +678,12 @@ export function drawBaseBody192(
     }
   }
   p.hline(hcx - 8, hcx + 8, hcy + (faceShape === 'afilado' ? 28 : 26), skinRamp.sh);
+  drawFaceBeard192(p, sk, beardStyle, buildHairRamp(avatar.hairColor || '#1f2937'), skinRamp);
 }
 
 // =============================================================================
 // FEIÇÕES CARICATAS & AGRESSIVAS ESTILO HERO ZERO (192×256)
-// 6 olhos × 6 sobrancelhas baixas × 6 narizes × 6 bocas!
+// 11 olhos × 6 sobrancelhas × 10 narizes × 11 bocas (as opções novas ficam em faceSprites)
 // =============================================================================
 export function drawFaceFeatures192(
   p: PixelPainter,
@@ -641,7 +692,7 @@ export function drawFaceFeatures192(
   skinRamp: ColorRamp5,
   hideEyes: boolean,
 ): void {
-  const cx = sk.head.x;
+  const cx = sk.head.x + (sk.faceTurn ?? 0);
   const cy = sk.head.y;
   const isFemale = avatar.gender === 'feminino';
   const { eyeStyle, mouthStyle, eyebrowStyle, noseStyle } = resolveAvatarFaceStyles(avatar);
@@ -653,7 +704,9 @@ export function drawFaceFeatures192(
       const ex = cx + side * 10;
       const ey = cy;
 
-      if (eyeStyle === 'fechado') {
+      if (isNewEyeStyle(eyeStyle)) {
+        drawNewEyes192(p, eyeStyle, side, ex, ey, skinRamp, irisLight);
+      } else if (eyeStyle === 'fechado') {
         // Olhos fechados caricatos em risada/deboche com pés-de-galinha!
         p.line(ex - 6, ey + 2, ex - 2, ey - 2, PIXEL_INK, 1);
         p.line(ex - 2, ey - 2, ex + 2, ey - 2, PIXEL_INK, 1);
@@ -723,14 +776,15 @@ export function drawFaceFeatures192(
       }
 
       // Cílios puxados femininos
-      if (isFemale && eyeStyle !== 'fechado') {
+      const winking = eyeStyle === 'piscadinha' && side === 1;
+      if (isFemale && eyeStyle !== 'fechado' && !winking) {
         const lashX = ex + side * 6;
         p.line(lashX - side, ey - 4, lashX + side * 2, ey - 6, PIXEL_INK, 0);
         p.px(lashX + side, ey - 2, PIXEL_INK);
       }
 
       // 6 Sobrancelhas MUITO mais próximas dos olhos (browY = ey - 6!)
-      const browY = ey - 6;
+      const browY = ey - (eyeStyle === 'arregalado' ? 10 : 6);
       if (eyebrowStyle === 'grossa') {
         p.line(
           ex - 6,
@@ -792,7 +846,9 @@ export function drawFaceFeatures192(
   }
 
   // 6 Narizes caricatos selecionáveis (estilo Hero Zero!)
-  if (noseStyle === 'batata') {
+  if (drawNewNose192(p, noseStyle, cx, cy, skinRamp)) {
+    // desenhado em faceSprites
+  } else if (noseStyle === 'batata') {
     p.ellipse(cx, cy + 8, 5.6, 4.4, skinRamp.base);
     p.ellipse(cx - 1.5, cy + 6.5, 2.2, 1.5, skinRamp.hi);
     p.hline(cx - 4, cx + 4, cy + 12, skinRamp.dk);
@@ -854,7 +910,9 @@ export function drawFaceFeatures192(
 
   // 6 Bocas caricatas e agressivas estilo Hero Zero!
   const mouthCol = isFemale ? '#be123c' : PIXEL_INK;
-  if (mouthStyle === 'serio') {
+  if (drawNewMouth192(p, mouthStyle, cx, cy, mouthCol, skinRamp)) {
+    // desenhada em faceSprites
+  } else if (mouthStyle === 'serio') {
     // Carranca firme com cantos para baixo
     p.line(cx - 8, cy + 19, cx - 2, cy + 16, mouthCol, 1);
     p.hline(cx - 2, cx + 2, cy + 16, mouthCol);
@@ -1030,20 +1088,22 @@ export function drawCrossedArmsFront192(
   sk: HeroSkeleton192,
   gender: HeroGender,
   skinRamp: ColorRamp5,
-  /** Veste de novo o braço da frente, que é redesenhado por cima do traje. */
-  dressFrontArm: (arm: PixelPainter) => void,
+  handRamp: ColorRamp5,
+  /** Veste os braços, que são redesenhados por cima do traje. */
+  dressArm: (arm: PixelPainter, which: 'under' | 'over') => void,
 ): void {
   const arm = getArmRadii(gender);
   const under = new PixelPainter(p.width, p.height);
   under.shadedCapsule(sk.rElbow.x, sk.rElbow.y, sk.rHand.x, sk.rHand.y, arm.elbow, arm.wrist, skinRamp);
+  dressArm(under, 'under');
   under.outline(PIXEL_INK, 2);
   under.compositeOnto(p);
 
   const over = new PixelPainter(p.width, p.height);
   over.shadedCapsule(sk.lShoulder.x, sk.lShoulder.y, sk.lElbow.x, sk.lElbow.y, arm.shoulder, arm.elbow, skinRamp);
   over.shadedCapsule(sk.lElbow.x, sk.lElbow.y, sk.lHand.x, sk.lHand.y, arm.elbow, arm.wrist, skinRamp);
-  drawHand192(over, sk.lElbow, sk.lHand, 'hip', -1, skinRamp, arm.hand);
-  dressFrontArm(over);
+  drawHand192(over, sk.lElbow, sk.lHand, 'hip', -1, handRamp, arm.hand);
+  dressArm(over, 'over');
   over.outline(PIXEL_INK, 2);
   // Ombro continua emendado no corpo: sem traço preto acima da linha da axila
   for (let y = sk.lShoulder.y - 14; y < sk.lShoulder.y + 6; y += 1) {

@@ -12,10 +12,13 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   activateBooster,
+  adoptPet,
   ApiError,
   attackDuel,
   buyShopOffer,
   buyTeamUpgrade,
+  cancelMission,
+  claimAchievement,
   cancelTeamBattleCheckIn,
   changeTeamMemberRole,
   checkInTeamBattle,
@@ -28,6 +31,8 @@ import {
   deleteInboxMessage,
   donateToTeam,
   equipInventoryItem,
+  equipPet,
+  fetchAchievements,
   fetchBoosters,
   fetchDuelOpponents,
   fetchHeroPoses,
@@ -38,8 +43,10 @@ import {
   fetchMissions,
   fetchMyTeam,
   fetchPatrol,
+  fetchPets,
   fetchRankings,
   fetchShop,
+  fetchTeamBattle,
   fetchTeamRankings,
   fetchTeamsDirectory,
   inviteToTeam,
@@ -50,6 +57,7 @@ import {
   markInboxMessageRead,
   refillResource,
   refreshShop,
+  renamePet,
   resolveTeamBattle,
   respondTeamInvite,
   scheduleTeamBattle,
@@ -187,6 +195,8 @@ function useInvalidateAll() {
     void queryClient.invalidateQueries({ queryKey: ['patrol'] });
     void queryClient.invalidateQueries({ queryKey: ['inbox'] });
     void queryClient.invalidateQueries({ queryKey: ['poses'] });
+    void queryClient.invalidateQueries({ queryKey: ['achievements'] });
+    void queryClient.invalidateQueries({ queryKey: ['pets'] });
   };
 }
 
@@ -222,6 +232,15 @@ export function useClaimMission() {
   const invalidateAll = useInvalidateAll();
   return useMutation({
     mutationFn: () => claimMission(token as string),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useCancelMission() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: () => cancelMission(token as string),
     onSuccess: invalidateAll,
   });
 }
@@ -570,5 +589,71 @@ export function useUpdateHeroAppearance() {
     mutationFn: (payload: UpdateHeroAppearanceInput) =>
       updateHeroAppearance(token as string, payload),
     onSuccess: invalidateAll,
+  });
+}
+
+export function useAchievements() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['achievements', token],
+    queryFn: () => fetchAchievements(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useClaimAchievement() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (achievementId: string) => claimAchievement(token as string, achievementId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function usePets() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['pets', token],
+    queryFn: () => fetchPets(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function useAdoptPet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (templateId: string) => adoptPet(token as string, templateId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useEquipPet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (petId: string | null) => equipPet(token as string, petId),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useRenamePet() {
+  const { token } = useAuth();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ petId, nickname }: { petId: string; nickname: string }) =>
+      renamePet(token as string, petId, nickname),
+    onSuccess: invalidateAll,
+  });
+}
+
+export function useTeamBattle(battleId: string) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['team-battle', token, battleId],
+    queryFn: () => fetchTeamBattle(token as string, battleId),
+    enabled: Boolean(token),
+    // Combate resolvido não muda mais
+    staleTime: Infinity,
   });
 }

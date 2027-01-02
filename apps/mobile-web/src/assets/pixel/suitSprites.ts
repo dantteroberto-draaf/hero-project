@@ -3,44 +3,25 @@ import {
   getArmRadii,
   getTorsoBounds,
   getTorsoSlice,
+  isGripping,
   type HeroSkeleton192,
 } from './heroPixelSprites';
 import { PIXEL_INK, PixelPainter, type ColorRamp5, type Point2D } from './pixelPainter';
+import { FABRIC, ramp } from './fabric';
+import { HERO_KIT_SUITS } from './heroKitSprites';
+import { PARODY_SUITS } from './parodySuits';
 import { drawClothLimb, type ClothPoint } from './spriteShapes';
+
+export { FABRIC };
 
 /**
  * TRAJES (slot `suit`): uma peça só, do ombro à perna. Cada traje é uma estampa aplicada sobre
  * o mesmo molde (mangas, tronco, quadril e pernas), então acompanha qualquer pose e corpo.
  */
 
-const ramp = (spec: string, hi: string, base: string, sh: string, dk: string): ColorRamp5 => ({
-  spec,
-  hi,
-  base,
-  sh,
-  dk,
-});
+export type SuitPart = 'sleeve' | 'torso' | 'leg';
 
-export const FABRIC = {
-  white: ramp('#ffffff', '#ffffff', '#eef2f7', '#b9c3d6', '#7a86a3'),
-  cream: ramp('#fffdf0', '#fff4d6', '#f1ddb0', '#c9a873', '#8a6a42'),
-  yellow: ramp('#fff8c4', '#ffe45c', '#fbc11d', '#cf7f12', '#80430d'),
-  orange: ramp('#ffdcae', '#ff9d4a', '#f2701a', '#b8450f', '#6d2410'),
-  red: ramp('#ffc2a8', '#ff6f58', '#dd2c36', '#981a3b', '#560f31'),
-  pink: ramp('#ffd9ec', '#ff86bd', '#ea3f92', '#a3236f', '#5c1650'),
-  purple: ramp('#ecc9ff', '#b571f7', '#7d3bd0', '#50248f', '#2d1759'),
-  blue: ramp('#c4ecff', '#5aa9ff', '#2a68e0', '#1d419c', '#16215d'),
-  denim: ramp('#bcd4f2', '#6f97cc', '#456fa8', '#2d4b7c', '#1b2d52'),
-  navy: ramp('#9fb0d6', '#54678f', '#33446b', '#212d4c', '#131a31'),
-  teal: ramp('#c5fff0', '#45d6bd', '#149c90', '#0e6771', '#0f3d52'),
-  green: ramp('#dcffa4', '#7fdc58', '#2fa84a', '#1a6f43', '#0f4437'),
-  leather: ramp('#f3c48b', '#c98548', '#96552a', '#653419', '#3a1b11'),
-  steel: ramp('#ffffff', '#e8eff7', '#c4d0e0', '#8595b0', '#4d5a78'),
-} as const satisfies Record<string, ColorRamp5>;
-
-type Part = 'sleeve' | 'torso' | 'leg';
-
-interface TailorContext {
+export interface TailorContext {
   p: PixelPainter;
   sk: HeroSkeleton192;
   /** Ponto na frente do tronco: `u` de -1 a 1 na largura, `v` de 0 (gola) a 1 (cintura). */
@@ -49,8 +30,8 @@ interface TailorContext {
   leg: (side: -1 | 1, v: number) => Point2D;
 }
 
-interface SuitPattern {
-  color: (part: Part, c: ClothPoint) => string;
+export interface SuitPattern {
+  color: (part: SuitPart, c: ClothPoint) => string;
   /** Cor da costura entre as peças. */
   seam: string;
   collar: 'round' | 'v';
@@ -58,7 +39,12 @@ interface SuitPattern {
   legLength: number;
   /** Folga extra na perna (bombacha, calção bufante). */
   legFlare?: number;
+  /** Fração do braço coberta. Na manga curta, 1 = cotovelo; na longa (`longSleeve`) vai sempre ao pulso. */
   sleeveLength: number;
+  /** Manga até o pulso: na estampa, `v` vai de 0 (ombro) a 1 (pulso). */
+  longSleeve?: boolean;
+  /** Luvas com punho por cima da manga. */
+  gloves?: ColorRamp5;
   /** Blusa solta por cima: desenha a barra na cintura. Macacões não têm. */
   hem: boolean;
   details?: (ctx: TailorContext) => void;
@@ -142,6 +128,7 @@ const PATTERNS = {
     legLength: 0.92,
     legFlare: 0.6,
     sleeveLength: 0.7,
+    longSleeve: true,
     hem: true,
     color: (part, c) => {
       if (part === 'leg') {
@@ -240,6 +227,8 @@ const PATTERNS = {
     legLength: 0.94,
     legFlare: 1,
     sleeveLength: 0.7,
+    longSleeve: true,
+    gloves: FABRIC.green,
     hem: false,
     color: (part, c) => {
       const band =
@@ -247,7 +236,7 @@ const PATTERNS = {
           ? (c.v > 0.42 && c.v < 0.56) || (c.v > 0.74 && c.v < 0.86)
           : part === 'leg'
             ? (c.v > 0.62 && c.v < 0.69) || (c.v > 0.76 && c.v < 0.83)
-            : c.v > 0.62 && c.v < 0.86;
+            : (c.v > 0.26 && c.v < 0.38) || (c.v > 0.6 && c.v < 0.7);
       if (band) return mod(c.x + c.y, 6) === 0 ? FABRIC.steel.spec : shade(FABRIC.steel, c);
       return shade(FABRIC.orange, c);
     },
@@ -313,6 +302,8 @@ const PATTERNS = {
     legLength: 0.96,
     legFlare: 1.4,
     sleeveLength: 0.74,
+    longSleeve: true,
+    gloves: FABRIC.cream,
     hem: true,
     color: (part, c) => {
       const night = c.tone === 'sh' ? FABRIC.purple.dk : FABRIC.purple.sh;
@@ -356,25 +347,59 @@ const PATTERNS = {
 
 const DEFAULT_SUIT = 'suit_uniforme_pelada' satisfies keyof typeof PATTERNS;
 
-function patternOf(assetKey: string): SuitPattern {
-  return (PATTERNS as Record<string, SuitPattern>)[assetKey] ?? PATTERNS[DEFAULT_SUIT];
+/** Estampa e corte de um traje, para o ícone 64×64 vestir o mesmo tecido do sprite grande. */
+export function getSuitPattern(assetKey: string): SuitPattern {
+  return (PATTERNS as Record<string, SuitPattern>)[assetKey] ?? PARODY_SUITS[assetKey] ?? HERO_KIT_SUITS[assetKey] ?? PATTERNS[DEFAULT_SUIT];
 }
 
-/** Manga do traje. Exposta à parte porque o braço cruzado é redesenhado por cima do tronco. */
+/** Do pulso para trás, quanto do antebraço o punho da luva cobre. */
+const GAUNTLET = 0.36;
+
+/**
+ * Manga (e punho da luva) de um braço. O antebraço que passa na frente do corpo é redesenhado
+ * por cima do tronco, então cada trecho pode ser vestido à parte sem a estampa sair do lugar.
+ */
 export function drawSuitSleeve192(
   p: PixelPainter,
-  shoulder: Point2D,
-  elbow: Point2D,
+  arm: { shoulder: Point2D; elbow: Point2D; wrist: Point2D },
   gender: HeroGender,
   assetKey: string,
+  stretch: 'upper' | 'forearm' | 'full',
 ): void {
-  const pattern = patternOf(assetKey);
-  const r = getArmRadii(gender).shoulder + 1.2;
-  const cuff = {
-    x: shoulder.x + (elbow.x - shoulder.x) * pattern.sleeveLength,
-    y: shoulder.y + (elbow.y - shoulder.y) * pattern.sleeveLength,
+  const pattern = getSuitPattern(assetKey);
+  const { shoulder, elbow, wrist } = arm;
+  const radii = getArmRadii(gender);
+  const r = radii.shoulder + 1.2;
+  if (!pattern.longSleeve) {
+    if (stretch === 'forearm') return;
+    const cuff = {
+      x: shoulder.x + (elbow.x - shoulder.x) * pattern.sleeveLength,
+      y: shoulder.y + (elbow.y - shoulder.y) * pattern.sleeveLength,
+    };
+    drawClothLimb(p, [shoulder, cuff], [r, r + 0.4], (c) => pattern.color('sleeve', c), pattern.seam);
+    return;
+  }
+
+  const upper = Math.hypot(elbow.x - shoulder.x, elbow.y - shoulder.y);
+  const fore = Math.hypot(wrist.x - elbow.x, wrist.y - elbow.y);
+  const bend = upper / (upper + fore);
+  const [from, span] = stretch === 'upper' ? [0, bend] : stretch === 'forearm' ? [bend, 1 - bend] : [0, 1];
+  const color = (c: ClothPoint) => pattern.color('sleeve', { ...c, v: from + c.v * span });
+  const re = radii.elbow + 1.3;
+  const rw = radii.wrist + 1.2;
+  // O trecho que emenda em outro não leva fio de costura
+  if (stretch === 'upper') drawClothLimb(p, [shoulder, elbow], [r, re], color, pattern.seam);
+  else if (stretch === 'forearm') drawClothLimb(p, [elbow, wrist], [re, rw], color, null);
+  else drawClothLimb(p, [shoulder, elbow, wrist], [r, re, rw], color, pattern.seam);
+
+  const { gloves } = pattern;
+  if (!gloves || stretch === 'upper') return;
+  // Punho alargado, com vira clara na boca
+  const mouth = {
+    x: wrist.x + (elbow.x - wrist.x) * GAUNTLET,
+    y: wrist.y + (elbow.y - wrist.y) * GAUNTLET,
   };
-  drawClothLimb(p, [shoulder, cuff], [r, r + 0.4], (c) => pattern.color('sleeve', c), pattern.seam);
+  drawClothLimb(p, [wrist, mouth], [rw + 0.2, rw + 2.6], (c) => (c.v > 0.74 ? gloves.hi : gloves[c.tone]), gloves.dk);
 }
 
 export function drawWornSuit192(
@@ -383,12 +408,18 @@ export function drawWornSuit192(
   gender: HeroGender,
   assetKey: string,
 ): void {
-  const pattern = patternOf(assetKey);
+  const pattern = getSuitPattern(assetKey);
   const buf = new PixelPainter(p.width, p.height);
   const flare = pattern.legFlare ?? 0;
 
-  drawSuitSleeve192(buf, sk.lShoulder, sk.lElbow, gender, assetKey);
-  drawSuitSleeve192(buf, sk.rShoulder, sk.rElbow, gender, assetKey);
+  for (const side of [-1, 1] as const) {
+    const isLeft = side === -1;
+    const arm = isLeft
+      ? { shoulder: sk.lShoulder, elbow: sk.lElbow, wrist: sk.lHand }
+      : { shoulder: sk.rShoulder, elbow: sk.rElbow, wrist: sk.rHand };
+    const inFront = sk.crossedArms || isGripping(sk, side) || (isLeft ? sk.frontLeftHand : sk.frontRightHand);
+    drawSuitSleeve192(buf, arm, gender, assetKey, inFront ? 'upper' : 'full');
+  }
 
   // Pernas: do quadril até a barra, dobrando no joelho quando a calça passa dele
   const joints = (side: -1 | 1) =>

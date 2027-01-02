@@ -1,9 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EQUIPMENT_SLOTS, type EnemyConfig } from '@hero/shared';
+import {
+  EQUIPMENT_SLOTS,
+  HERO_POSE_CATALOG,
+  PET_CATALOG,
+  SPECIAL_EFFECT_LABELS_PT,
+  type EnemyConfig,
+} from '@hero/shared';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ITEMS } from './memory-repository.js';
+import { HERO_KIT_ITEMS } from './hero-kit-items.js';
+import { PARODY_ITEMS } from './parody-items.js';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(currentDir, '../../../../supabase/migrations');
@@ -209,7 +217,11 @@ describe('supabase MVP migrations', () => {
     const slotList = EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
     expect(suitsSql).toContain(`CHECK (slot IN (${slotList}))`);
 
-    const catalog = DEFAULT_ITEMS.filter((t) => t.slot === 'suit' || t.slot === 'belt');
+    const catalog = DEFAULT_ITEMS.filter(
+      (t) => (t.slot === 'suit' || t.slot === 'belt') &&
+        !PARODY_ITEMS.includes(t) &&
+        !HERO_KIT_ITEMS.includes(t),
+    );
     expect(catalog).toHaveLength(12);
     for (const t of catalog) {
       expect(suitsSql).toContain(`'${t.id}'`);
@@ -223,5 +235,99 @@ describe('supabase MVP migrations', () => {
     for (const [, oldId] of seedSql.matchAll(/'((?:chest|legs)_[a-z_]+)',\s*\n/g)) {
       expect(suitsSql).toMatch(new RegExp(`'${oldId}', '(?:suit|belt)_`));
     }
+  });
+
+  it('adds the free 3/4 pose for everyone in migration 010', () => {
+    const sql = readFileSync(resolve(migrationsDir, '010_classic_pose.sql'), 'utf-8');
+    const pose = HERO_POSE_CATALOG.find((p) => p.id === 'postura_lateral');
+    expect(pose).toMatchObject({ unlockSource: 'starter', costPilas: 0, costChurros: 0 });
+    expect(sql).toContain(`('${pose?.id}', '${pose?.name}', '${pose?.riveStateName}', 'starter')`);
+    expect(sql).toContain('INSERT INTO public.hero_poses');
+    expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+  });
+
+  it('seeds the parody items in migration 011, matching the in-memory catalog', () => {
+    const sql = readFileSync(resolve(migrationsDir, '011_parody_items.sql'), 'utf-8');
+    expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+    expect(PARODY_ITEMS.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(PARODY_ITEMS.map((t) => t.slot))).toEqual(new Set(EQUIPMENT_SLOTS));
+    expect(new Set(PARODY_ITEMS.map((t) => t.rarity))).toEqual(
+      new Set(['raro', 'epico', 'lendario']),
+    );
+    for (const t of PARODY_ITEMS) {
+      expect(sql).toContain(
+        [
+          `    '${t.id}',`,
+          `    '${t.name}',`,
+          `    '${t.flavorText}',`,
+          `    '${t.slot}', '${t.rarity}', 1, '${t.assetKey}',`,
+          `    ${t.baseForca}, ${t.baseResistencia}, ${t.baseMalandragem}, ${t.baseSorte}, ${t.weaponDamage},`,
+          `    '${t.specialEffectKey}'`,
+        ].join('\n'),
+      );
+      expect(SPECIAL_EFFECT_LABELS_PT[t.specialEffectKey ?? '']).toBeDefined();
+    }
+    // O catálogo inteiro (loja e drops) recebe as novidades sem repetir id
+    expect(new Set(DEFAULT_ITEMS.map((t) => t.id)).size).toBe(DEFAULT_ITEMS.length);
+    expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(PARODY_ITEMS));
+  });
+
+  it('seeds the generic hero line in migration 016, matching the in-memory catalog', () => {
+    const sql = readFileSync(resolve(migrationsDir, '016_hero_kit_items.sql'), 'utf-8');
+    const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+    for (const slot of ['head', 'suit', 'boots', 'cape']) {
+      expect(HERO_KIT_ITEMS.filter((t) => t.slot === slot)).toHaveLength(5);
+    }
+    for (const t of HERO_KIT_ITEMS) {
+      expect(sql).toContain(
+        [
+          `    ${text(t.id)},`,
+          `    ${text(t.name)},`,
+          `    ${text(t.flavorText)},`,
+          `    '${t.slot}', '${t.rarity}', 1, '${t.assetKey}',`,
+          `    ${t.baseForca}, ${t.baseResistencia}, ${t.baseMalandragem}, ${t.baseSorte}, 0,`,
+          `    ${t.specialEffectKey ? text(t.specialEffectKey) : 'NULL'}`,
+        ].join('\n'),
+      );
+      if (t.specialEffectKey) expect(SPECIAL_EFFECT_LABELS_PT[t.specialEffectKey]).toBeDefined();
+    }
+    expect(DEFAULT_ITEMS).toEqual(expect.arrayContaining(HERO_KIT_ITEMS));
+  });
+
+  it('protects achievements and their counter function in migration 012', () => {
+    const sql = readFileSync(resolve(migrationsDir, '012_achievements.sql'), 'utf-8');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.hero_achievements (');
+    expect(sql).toContain('ALTER TABLE public.hero_achievements ENABLE ROW LEVEL SECURITY;');
+    expect(sql).toContain(
+      'REVOKE INSERT, UPDATE, DELETE ON public.hero_achievements FROM anon, authenticated;',
+    );
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.add_hero_achievement_progress[^;]+FROM PUBLIC, anon, authenticated;/,
+    );
+  });
+
+  it('seeds the pet catalog in migration 013, matching @hero/shared', () => {
+    const sql = readFileSync(resolve(migrationsDir, '013_pets.sql'), 'utf-8');
+    for (const table of ['pet_templates', 'hero_pets']) {
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${table} (`);
+      expect(sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+      expect(sql).toContain(
+        `REVOKE INSERT, UPDATE, DELETE ON public.${table} FROM anon, authenticated;`,
+      );
+    }
+    for (const pet of PET_CATALOG) {
+      const { forca, resistencia, malandragem, sorte } = pet.baseStats;
+      expect(sql).toContain(`'${pet.id}', '${pet.name}',\n    '${pet.description}',`);
+      expect(sql).toContain(
+        `'${pet.assetKey}', ${forca}, ${resistencia}, ${malandragem}, ${sorte}, '${pet.effectKey}', ${pet.costPilas}`,
+      );
+    }
+  });
+
+  it('limits scheduled team battles to one attack and one defense in migration 014', () => {
+    const sql = readFileSync(resolve(migrationsDir, '014_team_battle_rules.sql'), 'utf-8');
+    expect(sql).toMatch(/UNIQUE INDEX[^;]+\(attacker_team_id\) WHERE status = 'scheduled'/);
+    expect(sql).toMatch(/UNIQUE INDEX[^;]+\(defender_team_id\) WHERE status = 'scheduled'/);
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS resolution_claimed_at');
   });
 });

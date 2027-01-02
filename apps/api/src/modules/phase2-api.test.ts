@@ -77,6 +77,26 @@ describe('Phase 2 authoritative API (appearance, poses, patrol, inbox & revenge)
       expect(patchRes.json().hero.avatarConfig.faceShape).toBe('afilado');
       expect(patchRes.json().hero.avatarConfig.showWeapon).toBe(false);
 
+      // Feições, orelhas e barbas novas passam pela validação; valor inventado não
+      const patchFace = (avatarConfig: Record<string, string>) =>
+        app.inject({
+          method: 'PATCH',
+          url: '/me/hero/appearance',
+          headers: { authorization: 'Bearer token-alice' },
+          payload: { avatarConfig },
+        });
+      const face = {
+        eyeStyle: 'vesgo',
+        mouthStyle: 'dente_faltando',
+        noseStyle: 'porquinho',
+        earStyle: 'abano',
+        beardStyle: 'barba_lenhador',
+      };
+      const faceRes = await patchFace(face);
+      expect(faceRes.statusCode).toBe(200);
+      expect(faceRes.json().hero.avatarConfig).toMatchObject(face);
+      expect((await patchFace({ beardStyle: 'barba_de_bode_espacial' })).statusCode).toBe(400);
+
       // Perfil público inclui bio
       const profileRes = await app.inject({
         method: 'GET',
@@ -86,14 +106,14 @@ describe('Phase 2 authoritative API (appearance, poses, patrol, inbox & revenge)
       expect(profileRes.statusCode).toBe(200);
       expect(profileRes.json().hero.bio).toBe('Defendendo a laje desde 2026!');
 
-      // Lista 5 poses no catálogo
+      // Lista as 8 poses no catálogo
       const posesRes = await app.inject({
         method: 'GET',
         url: '/hero/poses',
         headers: { authorization: 'Bearer token-alice' },
       });
       expect(posesRes.statusCode).toBe(200);
-      expect(posesRes.json().poses).toHaveLength(7);
+      expect(posesRes.json().poses).toHaveLength(8);
 
       // Tentar comprar pouso_heroi (400 Pilas) com apenas 200 Pilas -> 400
       const poorUnlock = await app.inject({

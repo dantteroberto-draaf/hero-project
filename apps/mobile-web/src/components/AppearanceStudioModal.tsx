@@ -7,6 +7,7 @@ import { UiIcon } from './UiIcon';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  useAchievements,
   useHeroPoses,
   useSelectPose,
   useUnlockHeroPose,
@@ -28,6 +29,7 @@ export function AppearanceStudioModal({
   onClose,
 }: AppearanceStudioModalProps) {
   const { data: posesData } = useHeroPoses();
+  const unlockedTitles = useAchievements().data?.unlockedTitles ?? [];
   const updateAppearance = useUpdateHeroAppearance();
   const unlockPose = useUnlockHeroPose();
   const selectPose = useSelectPose();
@@ -169,6 +171,18 @@ export function AppearanceStudioModal({
                       className="w-full rounded border-2 border-slate-700 bg-slate-900 px-3 py-1.5 text-xs xl:text-sm font-bold text-white focus:border-yellow-400 focus:outline-none"
                     />
                     <div className="flex flex-wrap gap-1 pt-0.5">
+                      {unlockedTitles.map((exclusive) => (
+                        <button
+                          key={exclusive}
+                          type="button"
+                          title="Título de conquista"
+                          onClick={() => setTitle(exclusive)}
+                          className="flex cursor-pointer items-center gap-1 rounded border border-yellow-400 bg-yellow-400/20 px-1.5 py-0.5 text-[9px] font-bold text-yellow-200 hover:bg-yellow-400/35 xl:text-xs"
+                        >
+                          <UiIcon name="medal" className="h-4 w-4" />
+                          {exclusive}
+                        </button>
+                      ))}
                       {HERO_COMIC_TITLES.slice(0, 6).map((preset) => (
                         <button
                           key={preset}

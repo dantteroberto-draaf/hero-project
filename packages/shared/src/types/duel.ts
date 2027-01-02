@@ -1,10 +1,12 @@
 import type { AvatarConfig, HeroStats } from './hero.js';
 import type { EquipmentSlot } from './item.js';
+import type { CombatPet, PetTurnEvent } from './pet.js';
 
 export interface CombatantVisualSnapshot {
   poseId: string;
   avatarConfig: AvatarConfig;
   equippedAssetKeys: Partial<Record<EquipmentSlot, string>>;
+  petAssetKey?: string;
 }
 
 export interface CombatantSnapshot {
@@ -16,6 +18,7 @@ export interface CombatantSnapshot {
   stats: HeroStats;
   weaponDamage: number;
   visual?: CombatantVisualSnapshot;
+  pet?: CombatPet;
 }
 
 export interface CombatTurnEvent {
@@ -26,6 +29,8 @@ export interface CombatTurnEvent {
   isCrit: boolean;
   isDodge: boolean;
   luckEffect: string | null;
+  /** Presente só nos turnos em que o acompanhante agiu. */
+  petEvent?: PetTurnEvent;
   onomatopoeia: string;
   attackerHpAfter: number;
   defenderHpAfter: number;

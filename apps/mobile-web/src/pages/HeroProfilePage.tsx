@@ -11,7 +11,8 @@ import {
 import { UiIcon } from '../components/UiIcon';
 import { useState } from 'react';
 import { CombatViewer } from '../components/CombatViewer';
-import { HeroCanvas, resolveVisualItems } from '../components/HeroCanvas';
+import { resolveVisualItems } from '../components/HeroCanvas';
+import { HeroOnStage } from '../components/HeroOnStage';
 import { HeroStatsPanel } from '../components/HeroStatsPanel';
 import {
   ItemArtwork,
@@ -130,7 +131,7 @@ export function HeroProfilePage({ heroId, playerHeroId, onBack }: HeroProfilePag
           const rect = e.currentTarget.getBoundingClientRect();
           showTip(rect.right, rect.top);
         }}
-        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 xl:h-[84px] xl:w-[84px] ${
+        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 xl:h-[84px] xl:w-[84px] low:h-[52px] low:w-[52px] ${
           displayed?.template
             ? `${RARITY_BORDER_CLASS[displayed.template.rarity]} cursor-pointer`
             : 'border-white/25 bg-slate-900/45'
@@ -140,7 +141,7 @@ export function HeroProfilePage({ heroId, playerHeroId, onBack }: HeroProfilePag
           <ItemArtwork
             assetKey={displayed.template.assetKey}
             slot={slot}
-            className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] xl:-mb-1 xl:h-16 xl:w-16"
+            className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] low:h-8 low:w-8 xl:-mb-1 xl:h-16 xl:w-16"
           />
         ) : (
           <ItemSlotIcon slot={slot} className="h-8 w-8 text-white/35 xl:h-12 xl:w-12" />
@@ -158,9 +159,9 @@ export function HeroProfilePage({ heroId, playerHeroId, onBack }: HeroProfilePag
     : null;
 
   return (
-    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
+    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px]">
       {/* LEFT COLUMN: ONLY attributes & summary (NO backpack!) */}
-      <aside className="col-span-3 flex min-h-0 flex-col justify-center gap-2.5">
+      <aside className="col-span-3 flex min-h-0 flex-col justify-center gap-2.5 low:justify-start low:gap-1.5 low:overflow-y-auto">
         <button
           type="button"
           onClick={onBack}
@@ -210,9 +211,9 @@ export function HeroProfilePage({ heroId, playerHeroId, onBack }: HeroProfilePag
 
       {/* CENTER STAGE: Visited hero standing large & grounded flanked by 6 equipped slots */}
       <section className="relative col-span-5 flex h-full min-h-0 flex-col items-center justify-end">
-        <div className="z-20 mb-auto mt-1 rounded-full border-2 border-slate-950 bg-slate-950/75 px-4 py-1 text-center backdrop-blur-sm">
-          <span className="hq-title text-xl text-yellow-300">{data.hero.name}</span>
-          <span className="ml-2 text-[10px] xl:text-[13px] font-bold text-sky-200">
+        <div className="z-20 mb-auto mt-1 rounded-full border-2 border-slate-950 bg-slate-950/75 px-4 py-1 text-center backdrop-blur-sm low:mt-0 low:py-0.5 low:leading-tight">
+          <span className="hq-title text-xl text-yellow-300 low:hidden">{data.hero.name}</span>
+          <span className="ml-2 text-[10px] xl:text-[13px] font-bold text-sky-200 low:ml-0">
             Nv. {data.hero.level} • {data.hero.title}
           </span>
           {data.team && (
@@ -253,26 +254,27 @@ export function HeroProfilePage({ heroId, playerHeroId, onBack }: HeroProfilePag
           </div>
         )}
 
-        <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-1 pb-0.5 sm:gap-2">
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+        <div className="relative flex min-h-0 w-full flex-1 items-end justify-center">
+          <div className="absolute left-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5 low:top-1/2 low:gap-1">
             {LEFT_SLOTS.map(renderSlotTile)}
           </div>
           <div className="flex h-full min-h-0 flex-1 items-end justify-center">
-            <HeroCanvas
+            <HeroOnStage
+              pet={data.equippedPet}
               poseId={data.hero.activePoseId}
               avatarConfig={data.hero.avatarConfig}
               visualItems={visualItems}
-              className="h-[96%] max-h-[520px] min-h-[290px] w-auto max-w-full shrink-0"
+              className="h-full max-h-[600px] min-h-0"
             />
           </div>
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+          <div className="absolute right-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5 low:top-1/2 low:gap-1">
             {RIGHT_SLOTS.map(renderSlotTile)}
           </div>
         </div>
       </section>
 
       {/* RIGHT COLUMN: Challenge button + inspected equipped item */}
-      <aside className="col-span-4 flex min-h-0 flex-col justify-center gap-2.5">
+      <aside className="col-span-4 flex min-h-0 flex-col justify-center gap-2.5 low:justify-start low:gap-1.5 low:overflow-y-auto">
         <div className="rounded-xl border-[2.5px] border-slate-950 bg-slate-950/78 p-3 text-white backdrop-blur-sm">
           <div className="text-[10px] xl:text-[13px] font-extrabold uppercase text-amber-300">
             Visitando Perfil

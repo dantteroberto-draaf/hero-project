@@ -1,7 +1,7 @@
-import { calculateEffectiveStats } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
+import { bonusesOf, loadConsolidatedHero } from '../heroes/hero-state.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 
@@ -21,22 +21,15 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
     const now = ctx.now();
 
     const state = await loadConsolidatedHero(repo, userId, now);
-    const [items, unlockedPoseIds, poseCatalog] = await Promise.all([
-      repo.listHeroInventory(state.hero.id),
+    const [profile, unlockedPoseIds, poseCatalog] = await Promise.all([
+      loadHeroCombatProfile(repo, state.hero, bonusesOf(state)),
       repo.listHeroPoseIds(state.hero.id),
       repo.listPoses(),
     ]);
 
-    const effectiveStats = calculateEffectiveStats({
-      baseStats: state.hero.stats,
-      equippedItems: items,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
-
     return {
-      items,
-      effectiveStats,
+      items: profile.inventory,
+      effectiveStats: profile.effective,
       poses: {
         activePoseId: state.hero.activePoseId,
         unlockedPoseIds,
@@ -59,13 +52,11 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
 
     // Itens não têm nível exigido: se o herói possui no inventário, pode equipar!
     const equippedItem = await repo.equipInventoryItem(state.hero.id, target.id);
-    const items = await repo.listHeroInventory(state.hero.id);
-    const effectiveStats = calculateEffectiveStats({
-      baseStats: state.hero.stats,
-      equippedItems: items,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
+    const { effective: effectiveStats } = await loadHeroCombatProfile(
+      repo,
+      state.hero,
+      bonusesOf(state),
+    );
 
     return {
       item: equippedItem,
@@ -86,13 +77,11 @@ export const inventoryRoutes: FastifyPluginAsync<ApiContext> = async (fastify, c
     }
 
     const item = await repo.unequipInventoryItem(state.hero.id, target.id);
-    const items = await repo.listHeroInventory(state.hero.id);
-    const effectiveStats = calculateEffectiveStats({
-      baseStats: state.hero.stats,
-      equippedItems: items,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
+    const { effective: effectiveStats } = await loadHeroCombatProfile(
+      repo,
+      state.hero,
+      bonusesOf(state),
+    );
 
     return {
       item,

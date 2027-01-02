@@ -10,7 +10,7 @@ const SCENE_IMAGE_BY_TAB: Readonly<Record<NavTab, string | null>> = {
   training: '/scenes/academia_bairro.png',
   duels: '/scenes/arena_duelos.png',
   boosters: '/scenes/balcao_energeticos.png',
-  team: '/scenes/hall_ranking.png',
+  team: '/scenes/quartel_time.png',
   ranking: '/scenes/hall_ranking.png',
   missions: null, // MissionsPage renderiza o mapa PNG da região selecionada
 };
@@ -30,7 +30,7 @@ export function SceneBackdrop({ tab }: SceneBackdropProps) {
         draggable={false}
       />
       {/* Subtle comic vignette so floating HUD & cards remain crisp and legible */}
-      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/48" />
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/25 via-transparent to-slate-950/30" />
     </div>
   );
 }

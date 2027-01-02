@@ -21,6 +21,7 @@ import {
   type HeroInventoryItem,
   type HeroMessage,
   type HeroMessageKind,
+  type HeroPet,
   type ItemTemplate,
   type MissionTemplate,
   type Pose,
@@ -441,6 +442,26 @@ function mapTeam(row: TeamRow): Team {
   };
 }
 
+interface HeroPetRow {
+  id: string;
+  hero_id: string;
+  template_id: string;
+  nickname: string | null;
+  is_equipped: boolean;
+  adopted_at: string;
+}
+
+function mapHeroPet(row: HeroPetRow): HeroPet {
+  return {
+    id: row.id,
+    heroId: row.hero_id,
+    templateId: row.template_id,
+    nickname: row.nickname,
+    isEquipped: row.is_equipped,
+    adoptedAt: row.adopted_at,
+  };
+}
+
 function throwIfError(error: { message: string } | null): void {
   if (error) {
     throw new Error(`Supabase error: ${error.message}`);
@@ -537,6 +558,101 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
       const { data, error } = await client.from('poses').select('*').order('id');
       throwIfError(error);
       return ((data ?? []) as PoseRow[]).map(mapPose);
+    },
+
+    async listHeroPets(heroId) {
+      const { data, error } = await client
+        .from('hero_pets')
+        .select('*')
+        .eq('hero_id', heroId)
+        .order('adopted_at');
+      throwIfError(error);
+      return ((data ?? []) as HeroPetRow[]).map(mapHeroPet);
+    },
+
+    async addHeroPet({ heroId, templateId, adoptedAt }) {
+      const { data, error } = await client
+        .from('hero_pets')
+        .insert({ hero_id: heroId, template_id: templateId, adopted_at: adoptedAt })
+        .select('*')
+        .single();
+      throwIfError(error);
+      return mapHeroPet(data as HeroPetRow);
+    },
+
+    async equipHeroPet(heroId, petId) {
+      // Primeiro guarda o atual: o índice único só aceita um equipado por herói
+      const { error } = await client
+        .from('hero_pets')
+        .update({ is_equipped: false })
+        .eq('hero_id', heroId)
+        .eq('is_equipped', true);
+      throwIfError(error);
+      if (!petId) return;
+      const { error: equipError } = await client
+        .from('hero_pets')
+        .update({ is_equipped: true })
+        .eq('hero_id', heroId)
+        .eq('id', petId);
+      throwIfError(equipError);
+    },
+
+    async renameHeroPet(heroId, petId, nickname) {
+      const { error } = await client
+        .from('hero_pets')
+        .update({ nickname })
+        .eq('hero_id', heroId)
+        .eq('id', petId);
+      throwIfError(error);
+    },
+
+    async listHeroAchievements(heroId) {
+      const { data, error } = await client
+        .from('hero_achievements')
+        .select('achievement_id, progress, claimed_tier')
+        .eq('hero_id', heroId);
+      throwIfError(error);
+      const rows = (data ?? []) as Array<{
+        achievement_id: string;
+        progress: number | string;
+        claimed_tier: number;
+      }>;
+      return rows.map((row) => ({
+        achievementId: row.achievement_id,
+        progress: Number(row.progress),
+        claimedTier: row.claimed_tier,
+      }));
+    },
+
+    async addHeroAchievementProgress(heroId, increments) {
+      // Soma no banco (função SQL), para duas ações simultâneas não perderem contagem
+      for (const { achievementId, amount } of increments) {
+        const { error } = await client.rpc('add_hero_achievement_progress', {
+          p_hero_id: heroId,
+          p_achievement_id: achievementId,
+          p_amount: Math.max(0, Math.floor(amount)),
+        });
+        throwIfError(error);
+      }
+    },
+
+    async claimHeroAchievementTier(heroId, achievementId, fromTier, progress) {
+      const { error: seedError } = await client
+        .from('hero_achievements')
+        .upsert(
+          { hero_id: heroId, achievement_id: achievementId },
+          { onConflict: 'hero_id,achievement_id', ignoreDuplicates: true },
+        );
+      throwIfError(seedError);
+      const { data, error } = await client
+        .from('hero_achievements')
+        .update({ claimed_tier: fromTier + 1, progress, claimed_at: new Date().toISOString() })
+        .eq('hero_id', heroId)
+        .eq('achievement_id', achievementId)
+        .eq('claimed_tier', fromTier)
+        .select('achievement_id');
+      throwIfError(error);
+      return (data ?? []).length === 1;
     },
 
     async listHeroPoseIds(heroId) {
@@ -1773,6 +1889,19 @@ export function createSupabaseRepository(client: SupabaseClient): GameRepository
       const created = await this.findTeamBattleById((data as { id: string }).id);
       if (!created) throw new Error('Failed to load created team battle');
       return created;
+    },
+
+    async claimTeamBattleResolution(battleId, nowIso) {
+      const stale = new Date(Date.parse(nowIso) - 60_000).toISOString();
+      const { data, error } = await client
+        .from('team_battles')
+        .update({ resolution_claimed_at: nowIso })
+        .eq('id', battleId)
+        .eq('status', 'scheduled')
+        .or(`resolution_claimed_at.is.null,resolution_claimed_at.lt.${stale}`)
+        .select('id');
+      throwIfError(error);
+      return (data ?? []).length === 1;
     },
 
     async updateTeamBattle(battleId, patch) {

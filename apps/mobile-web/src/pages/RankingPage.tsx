@@ -1,7 +1,8 @@
+import { canManageTeam } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
 import { useRef, useState } from 'react';
 import { TeamEmblem } from '../components/TeamEmblem';
-import { useJoinTeam, useRankings, useTeamRankings } from '../hooks/useGameData';
+import { useJoinTeam, useRankings, useScheduleTeamBattle, useTeamRankings } from '../hooks/useGameData';
 import type { FullHeroPayload } from '../services/api';
 
 interface RankingPageProps {
@@ -14,7 +15,9 @@ export function RankingPage({ heroData, onOpenProfile }: RankingPageProps) {
   const { data: playersData, isLoading: loadingPlayers } = useRankings();
   const { data: teamsData, isLoading: loadingTeams } = useTeamRankings();
   const joinTeam = useJoinTeam();
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const attackTeam = useScheduleTeamBattle();
+  const canAttack = canManageTeam(heroData.team?.role);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const lastTapRef = useRef<{ id: string; time: number } | null>(null);
 
   const handleNamePointerUp = (heroId: string, pointerType: string) => {
@@ -29,7 +32,7 @@ export function RankingPage({ heroData, onOpenProfile }: RankingPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
+    <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px]">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 px-4 py-2 text-white backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <UiIcon name="trophy" className="h-8 w-8" />
@@ -81,8 +84,13 @@ export function RankingPage({ heroData, onOpenProfile }: RankingPageProps) {
       </div>
 
       {feedback && (
-        <div className="rounded-lg border-2 border-slate-950 bg-emerald-400 px-3 py-1 text-center text-xs xl:text-sm font-black text-slate-950">
-          {feedback}
+        <div
+          role="status"
+          className={`rounded-lg border-2 border-slate-950 px-3 py-1 text-center text-xs font-black xl:text-sm ${
+            feedback.ok ? 'bg-emerald-400 text-slate-950' : 'bg-rose-600 text-white'
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -212,13 +220,37 @@ export function RankingPage({ heroData, onOpenProfile }: RankingPageProps) {
                     <div className="rounded-lg border border-violet-300/60 bg-violet-950/80 px-2.5 py-1 text-xs xl:text-sm font-extrabold text-violet-200">
                       {row.honor} Honra
                     </div>
+                    {canAttack && !isMyTeam && (
+                      <button
+                        type="button"
+                        disabled={attackTeam.isPending}
+                        onClick={() =>
+                          attackTeam.mutate(
+                            { defenderTeamId: row.id, startsInMinutes: 5 },
+                            {
+                              onSuccess: () =>
+                                setFeedback({
+                                  ok: true,
+                                  text: `Ataque contra ${row.name} marcado para daqui a 5 minutos. Avise o time!`,
+                                }),
+                              onError: (e) => setFeedback({ ok: false, text: e.message }),
+                            },
+                          )
+                        }
+                        className="hq-button flex cursor-pointer items-center gap-1 bg-rose-500 px-2.5 py-1 text-[10px] text-white disabled:opacity-60 xl:text-[13px]"
+                      >
+                        <UiIcon name="swords" />
+                        Atacar
+                      </button>
+                    )}
                     {!teamsData.myTeamId && (
                       <button
                         type="button"
                         disabled={!row.isOpen || full || joinTeam.isPending}
                         onClick={() =>
                           joinTeam.mutate(row.id, {
-                            onSuccess: () => setFeedback(`Você entrou no time ${row.name}!`),
+                            onSuccess: () => setFeedback({ ok: true, text: `Você entrou no time ${row.name}!` }),
+                            onError: (e) => setFeedback({ ok: false, text: e.message }),
                           })
                         }
                         className={`hq-button flex items-center gap-1 px-2.5 py-1 text-[10px] xl:text-[13px] ${

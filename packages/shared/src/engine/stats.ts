@@ -82,6 +82,8 @@ export interface EffectiveStatsInput {
   equippedItems?: readonly HeroInventoryItem[];
   skillsBoosterPercent?: number;
   teamSkillsBonusPercent?: number;
+  /** Bônus do acompanhante equipado (ver `resolveEquippedPet`). */
+  petBonusStats?: HeroStats | null;
 }
 
 export interface EffectiveStatsResult {
@@ -104,7 +106,7 @@ export function calculateMaxHp(resistencia: number, level: number): number {
 
 /**
  * Soma atributos base + bônus de time (calculado EXCLUSIVAMENTE sobre baseStats)
- * + itens equipados (template + bônus) e aplica o multiplicador do Energético
+ * + itens equipados (template + bônus) + acompanhante e aplica o multiplicador do Energético
  * de Habilidades (+10% / +15% / +20%), coletando efeitos especiais.
  */
 export function calculateEffectiveStats(input: EffectiveStatsInput): EffectiveStatsResult {
@@ -147,6 +149,13 @@ export function calculateEffectiveStats(input: EffectiveStatsInput): EffectiveSt
       raw.malandragem += item.bonusStats.malandragem ?? 0;
       raw.sorte += item.bonusStats.sorte ?? 0;
     }
+  }
+
+  if (input.petBonusStats) {
+    raw.forca += input.petBonusStats.forca;
+    raw.resistencia += input.petBonusStats.resistencia;
+    raw.malandragem += input.petBonusStats.malandragem;
+    raw.sorte += input.petBonusStats.sorte;
   }
 
   const bonusPercent = Math.max(0, input.skillsBoosterPercent ?? 0);

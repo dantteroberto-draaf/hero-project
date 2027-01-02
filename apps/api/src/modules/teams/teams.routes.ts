@@ -4,15 +4,21 @@ import {
   calculateTeamBonuses,
   canKickMember,
   canManageTeam,
+  findTeamAttackBlock,
   getTeamUpgradeCost,
   getTeamUpgradeLevel,
   isHeroEligibleForTeamBattle,
+  type Team,
+  type TeamAttackBlock,
+  type TeamBattle,
   type TeamRole,
   type TeamUpgradeType,
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import type { GameRepository } from '../../db/repository.js';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 import { buildMyTeamPayload, resolveDueTeamBattles } from './teams.service.js';
@@ -99,6 +105,69 @@ async function requireTeamOfficer(repo: ReturnType<ApiContext['getRepository']>,
     throw new HttpError(404, 'TEAM_NOT_FOUND', 'Time não encontrado.');
   }
   return { member, team };
+}
+
+function attackBlockedError(block: TeamAttackBlock, defenderName: string, now: Date): HttpError {
+  if (block.reason === 'attack_in_progress') {
+    return new HttpError(
+      409,
+      'ATTACK_ALREADY_SCHEDULED',
+      'Seu time já tem um ataque marcado. Espere ele terminar para declarar outro.',
+    );
+  }
+  if (block.reason === 'defender_busy') {
+    return new HttpError(
+      409,
+      'DEFENDER_ALREADY_UNDER_ATTACK',
+      `${defenderName} já está se preparando para outro ataque.`,
+    );
+  }
+  const minutes = Math.ceil((Date.parse(block.until) - now.getTime()) / 60_000);
+  return new HttpError(
+    409,
+    'DEFENDER_PROTECTED',
+    `${defenderName} acabou de ser atacado e está protegido por mais ${minutes} min.`,
+    { until: block.until },
+  );
+}
+
+/** Avisa no Correio todo mundo que pode lutar, dos dois lados. */
+async function notifyScheduledBattle(
+  repo: GameRepository,
+  battle: TeamBattle,
+  attackerTeam: Team,
+  defenderTeam: Team,
+  declaredBy: string,
+  nowIso: string,
+): Promise<void> {
+  for (const team of [attackerTeam, defenderTeam]) {
+    const isAttack = team.id === attackerTeam.id;
+    const opponent = isAttack ? defenderTeam : attackerTeam;
+    for (const member of await repo.listTeamMembers(team.id)) {
+      if (member.heroId === declaredBy) continue;
+      if (!isHeroEligibleForTeamBattle(member.joinedAt, battle.scheduledAt)) continue;
+      await repo.createHeroMessage({
+        heroId: member.heroId,
+        kind: 'team_battle',
+        title: isAttack ? `Ataque marcado contra ${opponent.name}!` : `${opponent.name} vai atacar seu time!`,
+        body: 'Abra a aba Time, em Combates, e apresente-se antes do início. Quem não se apresenta não luta.',
+        metadata: {
+          battleId: battle.id,
+          phase: 'scheduled',
+          teamId: team.id,
+          opponentTeamName: opponent.name,
+          startsAt: battle.startsAt,
+        },
+        createdAt: nowIso,
+      });
+    }
+  }
+}
+
+function assertNotStarted(battle: TeamBattle, now: Date): void {
+  if (now.getTime() >= Date.parse(battle.startsAt)) {
+    throw new HttpError(400, 'BATTLE_ALREADY_STARTED', 'O combate já começou: a lista está fechada.');
+  }
 }
 
 export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) => {
@@ -531,6 +600,8 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       }),
     ]);
 
+    await recordAchievements(repo, state.hero.id, { pilas_donated: body.pilas });
+
     const parts: string[] = [];
     if (body.pilas > 0) parts.push(`${body.pilas} Pilas`);
     if (body.churros > 0) parts.push(`${body.churros} Churros`);
@@ -660,25 +731,34 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       throw new HttpError(404, 'TEAM_NOT_FOUND', 'Time adversário não encontrado.');
     }
 
-    const existingBattles = await repo.listTeamBattlesForTeam(attackerTeam.id, 20);
-    const duplicateScheduled = existingBattles.some(
-      (b) =>
-        b.status === 'scheduled' &&
-        ((b.attackerTeamId === attackerTeam.id && b.defenderTeamId === defenderTeam.id) ||
-          (b.attackerTeamId === defenderTeam.id && b.defenderTeamId === attackerTeam.id)),
+    // Combates vencidos e ainda não resolvidos não podem ocupar a vaga
+    await resolveDueTeamBattles(repo, now);
+    const battles = await Promise.all(
+      [attackerTeam.id, defenderTeam.id].map((id) => repo.listTeamBattlesForTeam(id, 20)),
     );
-    if (duplicateScheduled) {
-      throw new HttpError(409, 'BATTLE_ALREADY_SCHEDULED', 'Já existe um combate agendado contra este time.');
-    }
+    const block = findTeamAttackBlock(attackerTeam.id, defenderTeam.id, battles.flat(), now);
+    if (block) throw attackBlockedError(block, defenderTeam.name, now);
 
     const startsAt = new Date(now.getTime() + body.startsInMinutes * 60 * 1000).toISOString();
-    const battle = await repo.createTeamBattle({
-      attackerTeamId: attackerTeam.id,
-      defenderTeamId: defenderTeam.id,
-      scheduledByHeroId: state.hero.id,
-      scheduledAt: nowIso,
-      startsAt,
-    });
+    const battle = await repo
+      .createTeamBattle({
+        attackerTeamId: attackerTeam.id,
+        defenderTeamId: defenderTeam.id,
+        scheduledByHeroId: state.hero.id,
+        scheduledAt: nowIso,
+        startsAt,
+      })
+      .catch((error: unknown) => {
+        // Dois oficiais no mesmo instante: o índice único do banco segura o segundo
+        const message = error instanceof Error ? error.message : '';
+        if (message.includes('one_scheduled_attack')) {
+          throw attackBlockedError({ reason: 'attack_in_progress' }, defenderTeam.name, now);
+        }
+        if (message.includes('one_scheduled_defense')) {
+          throw attackBlockedError({ reason: 'defender_busy' }, defenderTeam.name, now);
+        }
+        throw error;
+      });
 
     // Já apresenta automaticamente o oficial que agendou
     await repo.addTeamBattleParticipant({
@@ -696,6 +776,8 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
       content: `Combate agendado contra "${defenderTeam.name}"! Apresentem-se antes do início.`,
       createdAt: nowIso,
     });
+
+    await notifyScheduledBattle(repo, battle, attackerTeam, defenderTeam, state.hero.id, nowIso);
 
     const refreshed = await repo.findTeamBattleById(battle.id);
     return reply.code(201).send({ battle: refreshed ?? battle });
@@ -720,6 +802,7 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
     if (battle.status !== 'scheduled') {
       throw new HttpError(400, 'BATTLE_ALREADY_RESOLVED', 'Este combate já foi resolvido.');
     }
+    assertNotStarted(battle, now);
     if (battle.attackerTeamId !== member.teamId && battle.defenderTeamId !== member.teamId) {
       throw new HttpError(403, 'NOT_BATTLE_TEAM', 'Seu time não participa deste combate.');
     }
@@ -757,10 +840,34 @@ export const teamsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx) 
     if (battle.status !== 'scheduled') {
       throw new HttpError(400, 'BATTLE_ALREADY_RESOLVED', 'Este combate já foi resolvido.');
     }
+    assertNotStarted(battle, now);
 
     await repo.removeTeamBattleParticipant(battle.id, state.hero.id);
     const updated = await repo.findTeamBattleById(battle.id);
     return { battle: updated };
+  });
+
+  // Detalhe com fichas e golpes, para o replay. Só para quem é de um dos dois times.
+  fastify.get('/teams/battles/:battleId', { preHandler: ctx.requireAuth }, async (request) => {
+    const params = z.object({ battleId: z.string().trim().min(1) }).parse(request.params);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+    const { hero } = await loadConsolidatedHero(repo, getAuthUserId(request), now);
+
+    await resolveDueTeamBattles(repo, now);
+    const battle = await repo.findTeamBattleById(params.battleId);
+    if (!battle) {
+      throw new HttpError(404, 'BATTLE_NOT_FOUND', 'Combate de time não encontrado.');
+    }
+    const member = await repo.findTeamMemberByHeroId(hero.id);
+    const belongs =
+      battle.participants.some((p) => p.heroId === hero.id) ||
+      member?.teamId === battle.attackerTeamId ||
+      member?.teamId === battle.defenderTeamId;
+    if (!belongs) {
+      throw new HttpError(403, 'NOT_BATTLE_TEAM', 'Seu time não participa deste combate.');
+    }
+    return { battle };
   });
 
   fastify.post('/teams/battles/:battleId/resolve', { preHandler: ctx.requireAuth }, async (request) => {

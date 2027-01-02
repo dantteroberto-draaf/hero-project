@@ -1,5 +1,6 @@
 import type { CombatLog } from '@hero/shared';
 import { useState } from 'react';
+import { AchievementsModal } from './components/AchievementsModal';
 import { BottomNavDock, type NavTab } from './components/BottomNavDock';
 import { CombatViewer } from './components/CombatViewer';
 import { DailyPatrolModal } from './components/DailyPatrolModal';
@@ -8,6 +9,7 @@ import { LandscapeGameFrame } from './components/LandscapeGameFrame';
 import { SceneBackdrop } from './components/SceneBackdrop';
 import { TopHudBar } from './components/TopHudBar';
 import { useAuth } from './hooks/useAuth';
+import { useServerCountdown } from './hooks/useCountdown';
 import { useHero } from './hooks/useGameData';
 import { AuthGatePage } from './pages/AuthGatePage';
 import { BoostersPage } from './pages/BoostersPage';
@@ -29,11 +31,14 @@ export function App() {
   const [visitedHeroId, setVisitedHeroId] = useState<string | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [patrolOpen, setPatrolOpen] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [globalCombatViewer, setGlobalCombatViewer] = useState<{
     combatLog: CombatLog;
     title: string;
     badges: string[];
   } | null>(null);
+
+  const missionCountdown = useServerCountdown(heroQuery.data?.activeMission, heroQuery.dataUpdatedAt);
 
   const handleSelectTab = (tab: NavTab) => {
     setVisitedHeroId(null);
@@ -158,8 +163,13 @@ export function App() {
           activeTab={backdropTab}
           onOpenInbox={() => setInboxOpen(true)}
           onOpenPatrol={() => setPatrolOpen(true)}
+          onOpenAchievements={() => setAchievementsOpen(true)}
         />
-        <BottomNavDock activeTab={activeTab} onSelect={handleSelectTab} />
+        <BottomNavDock
+          activeTab={activeTab}
+          onSelect={handleSelectTab}
+          missionStatus={missionCountdown.isRunning ? (missionCountdown.isFinished ? 'ready' : 'running') : null}
+        />
 
         {inboxOpen && (
           <InboxModal
@@ -177,6 +187,8 @@ export function App() {
         )}
 
         {patrolOpen && <DailyPatrolModal onClose={() => setPatrolOpen(false)} />}
+
+        {achievementsOpen && <AchievementsModal onClose={() => setAchievementsOpen(false)} />}
 
         {globalCombatViewer && (
           <CombatViewer

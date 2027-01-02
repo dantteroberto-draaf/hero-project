@@ -1,4 +1,4 @@
-import type { AvatarConfig, HeroGender } from '@hero/shared';
+import { HERO_POSE_CATALOG, type AvatarConfig, type HeroGender } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
 import { useState, type FormEvent } from 'react';
 import { AvatarCustomizerControls } from '../components/AvatarCustomizerControls';
@@ -6,15 +6,15 @@ import { HeroCanvas } from '../components/HeroCanvas';
 import { useAuth } from '../hooks/useAuth';
 import { useCreateHero } from '../hooks/useGameData';
 
+const STARTER_POSES = HERO_POSE_CATALOG.filter((pose) => pose.unlockSource === 'starter');
+
 export function CreateHeroPage() {
   const { signOut } = useAuth();
   const createHeroMutation = useCreateHero();
 
   const [name, setName] = useState('');
   const [title, setTitle] = useState('Terror do Boleto');
-  const [activePoseId, setActivePoseId] = useState<'maos_na_cintura' | 'bracos_cruzados'>(
-    'maos_na_cintura',
-  );
+  const [activePoseId, setActivePoseId] = useState('maos_na_cintura');
   const [avatarConfig, setAvatarConfig] = useState<AvatarConfig>({
     gender: 'masculino',
     skinTone: '#f1c27d',
@@ -73,35 +73,25 @@ export function CreateHeroPage() {
         </div>
 
         <div className="flex w-full gap-2">
-          <button
-            type="button"
-            onClick={() => setActivePoseId('maos_na_cintura')}
-            className={`hq-button flex-1 cursor-pointer py-1.5 text-[11px] xl:text-sm ${
-              activePoseId === 'maos_na_cintura'
-                ? 'bg-yellow-400 text-slate-950'
-                : 'bg-white text-slate-700'
-            }`}
-          >
-            Mãos na Cintura
-          </button>
-          <button
-            type="button"
-            onClick={() => setActivePoseId('bracos_cruzados')}
-            className={`hq-button flex-1 cursor-pointer py-1.5 text-[11px] xl:text-sm ${
-              activePoseId === 'bracos_cruzados'
-                ? 'bg-yellow-400 text-slate-950'
-                : 'bg-white text-slate-700'
-            }`}
-          >
-            Braços Cruzados
-          </button>
+          {STARTER_POSES.map((pose) => (
+            <button
+              key={pose.id}
+              type="button"
+              onClick={() => setActivePoseId(pose.id)}
+              className={`hq-button flex-1 cursor-pointer py-1.5 text-[11px] xl:text-sm ${
+                activePoseId === pose.id ? 'bg-yellow-400 text-slate-950' : 'bg-white text-slate-700'
+              }`}
+            >
+              {pose.shortLabel}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Right: Creation Form */}
       <form
         onSubmit={handleSubmit}
-        className="hq-card col-span-7 flex min-h-0 flex-col justify-between gap-2 overflow-y-auto bg-[#fffdf5] p-4"
+        className="hq-card col-span-7 flex min-h-0 flex-col gap-2 overflow-hidden bg-[#fffdf5] p-4"
       >
         <div>
           <h1 className="hq-title text-2xl leading-none text-slate-900">
@@ -146,7 +136,7 @@ export function CreateHeroPage() {
           </label>
         </div>
 
-        <div className="rounded border-2 border-slate-900/20 bg-amber-50/70 p-2.5">
+        <div className="min-h-0 flex-1 overflow-y-auto rounded border-2 border-slate-900/20 bg-amber-50/70 p-2.5">
           <AvatarCustomizerControls
             value={avatarConfig}
             onChange={setAvatarConfig}

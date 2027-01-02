@@ -1,20 +1,26 @@
 import {
-  calculateEffectiveStats,
+  applyXpGain,
   calculateTeamBattleHonorDeltas,
+  calculateTeamBattleReward,
   calculateTeamBonuses,
   getTeamUpgradeCost,
   getTeamUpgradeLevel,
   isHeroEligibleForTeamBattle,
+  resolveEquippedPet,
   simulateTeamBattle,
   TEAM_UPGRADE_METADATA,
   TEAM_UPGRADE_TYPES,
   type CombatantInput,
   type Team,
   type TeamBattle,
+  type TeamBattleLog,
+  type TeamBattleReward,
   type TeamBonuses,
   type TeamRole,
 } from '@hero/shared';
 import type { GameRepository } from '../../db/repository.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
 import { getActiveBoosterByType } from '../heroes/hero-state.service.js';
 
 export interface ResolvedTeamUpgradeView {
@@ -71,27 +77,72 @@ async function buildCombatantForHero(
   const hero = await repo.findHeroById(heroId);
   if (!hero) return null;
 
-  const [inventory, boosters] = await Promise.all([
-    repo.listHeroInventory(heroId),
-    repo.listHeroBoosters(heroId),
-  ]);
-  const skillsBooster = getActiveBoosterByType(boosters, 'skills', now);
-
-  const effective = calculateEffectiveStats({
-    baseStats: hero.stats,
-    equippedItems: inventory,
-    skillsBoosterPercent: skillsBooster?.bonusPercent ?? 0,
+  const boosters = await repo.listHeroBoosters(heroId);
+  const { combatant } = await loadHeroCombatProfile(repo, hero, {
+    skillsBoosterPercent: getActiveBoosterByType(boosters, 'skills', now)?.bonusPercent ?? 0,
     teamSkillsBonusPercent,
   });
+  return combatant;
+}
 
+async function grantBattleReward(
+  repo: GameRepository,
+  heroId: string,
+  won: boolean,
+  winReason: TeamBattleLog['winReason'],
+  now: Date,
+): Promise<TeamBattleReward> {
+  const hero = await repo.findHeroById(heroId);
+  if (!hero) return { xp: 0, pilas: 0 };
+
+  const reward = calculateTeamBattleReward(hero.level, won, winReason);
+  const xpResult = applyXpGain(hero.level, hero.xp, reward.xp);
+  await repo.updateHero(heroId, {
+    level: xpResult.level,
+    xp: xpResult.xp,
+    pilas: hero.pilas + reward.pilas,
+  });
+  const pets = winReason === 'combat' ? await repo.listHeroPets(heroId) : [];
+  await recordAchievements(repo, heroId, {
+    team_battles_fought: 1,
+    team_battles_won: won ? 1 : 0,
+    battles_with_pet: resolveEquippedPet(pets, hero.level) ? 1 : 0,
+  });
+  return reward;
+}
+
+function describeBattleResult(
+  log: TeamBattleLog,
+  view: {
+    isAtk: boolean;
+    teamWon: boolean;
+    fought: boolean;
+    honorDelta: number;
+    reward: TeamBattleReward;
+  },
+): string {
+  const honor = `${view.honorDelta >= 0 ? '+' : ''}${view.honorDelta} de Honra do Time`;
+  if (log.winReason === 'empty_defender_win') return 'Ninguém apareceu dos dois lados. A Honra ficou igual.';
+  if (log.winReason === 'walkover' && !view.fought) {
+    return `Ninguém do seu time se apresentou e o combate foi perdido por W.O. (${honor}).`;
+  }
+  const attackerKos = log.rounds.filter((r) => r.winnerHeroId === r.attackerHeroId).length;
+  const defenderKos = log.rounds.length - attackerKos;
+  const [ours, theirs] = view.isAtk ? [attackerKos, defenderKos] : [defenderKos, attackerKos];
+  const summary =
+    log.winReason === 'walkover'
+      ? 'O adversário não apareceu: vitória por W.O.'
+      : `Nocautes: ${ours} a ${theirs}.${log.mvp ? ` Destaque: ${log.mvp.name}, com ${log.mvp.knockouts}.` : ''}`;
+  return `${summary} ${honor}. Você recebeu ${view.reward.xp} XP e ${view.reward.pilas} Pilas.`;
+}
+
+/** Tira fichas e golpes do log: a lista do time só precisa do resumo. */
+function summarizeBattle(battle: TeamBattle): TeamBattle {
+  if (!battle.battleLog) return battle;
+  const { fighters: _fighters, ...log } = battle.battleLog;
   return {
-    id: hero.id,
-    name: hero.name,
-    title: hero.title,
-    level: hero.level,
-    stats: effective.stats,
-    weaponDamage: effective.weaponDamage,
-    specialEffects: effective.specialEffects,
+    ...battle,
+    battleLog: { ...log, rounds: log.rounds.map(({ turns: _turns, ...round }) => round) },
   };
 }
 
@@ -116,6 +167,8 @@ export async function resolveDueTeamBattles(
     if (!attackerTeam || !defenderTeam) {
       continue;
     }
+
+    if (!(await repo.claimTeamBattleResolution(battle.id, now.toISOString()))) continue;
 
     const attackerBonuses = calculateTeamBonuses(attackerTeam);
     const defenderBonuses = calculateTeamBonuses(defenderTeam);
@@ -145,7 +198,15 @@ export async function resolveDueTeamBattles(
     const atkFighters: CombatantInput[] = [];
     const defFighters: CombatantInput[] = [];
 
-    for (const p of freshBattle.participants) {
+    // Quem saiu (ou foi expulso) depois de se apresentar não luta mais por este time
+    const currentTeamOf = new Map(
+      [...attackerMembers, ...defenderMembers].map((m) => [m.heroId, m.teamId]),
+    );
+    const participants = freshBattle.participants.filter(
+      (p) => currentTeamOf.get(p.heroId) === p.teamId,
+    );
+
+    for (const p of participants) {
       if (p.teamId === attackerTeam.id) {
         const fighter = await buildCombatantForHero(
           repo,
@@ -199,29 +260,39 @@ export async function resolveDueTeamBattles(
       resolvedAt: now.toISOString(),
     });
 
-    const resolvedIso = now.toISOString();
-    for (const p of freshBattle.participants) {
-      const isAtk = p.teamId === attackerTeam.id;
-      const teamWon = isAtk ? attackerWon : !attackerWon;
-      const opponentTeamName = isAtk ? defenderTeam.name : attackerTeam.name;
+    const presentIds = new Set(participants.map((p) => p.heroId));
+    // Time que não mandou ninguém também precisa saber que perdeu por W.O.
+    const absentees = [...attackerMembers, ...defenderMembers].filter(
+      (m) =>
+        !presentIds.has(m.heroId) &&
+        !participants.some((p) => p.teamId === m.teamId) &&
+        isHeroEligibleForTeamBattle(m.joinedAt, battle.scheduledAt),
+    );
+
+    for (const { heroId, teamId } of [...participants, ...absentees]) {
+      const fought = presentIds.has(heroId);
+      const isAtk = teamId === attackerTeam.id;
+      const teamWon = isAtk === attackerWon;
+      const opponent = isAtk ? defenderTeam : attackerTeam;
       const honorDelta = isAtk ? deltas.attackerHonorDelta : deltas.defenderHonorDelta;
+      const reward = fought
+        ? await grantBattleReward(repo, heroId, teamWon, log.winReason, now)
+        : { xp: 0, pilas: 0 };
+
       await repo.createHeroMessage({
-        heroId: p.heroId,
+        heroId,
         kind: 'team_battle',
-        title: teamWon
-          ? `Vitória do time vs ${opponentTeamName}!`
-          : `Derrota do time vs ${opponentTeamName}`,
-        body: teamWon
-          ? `Seu time venceu o combate agendado contra ${opponentTeamName}! (${honorDelta >= 0 ? '+' : ''}${honorDelta} Honra do Time)`
-          : `Seu time perdeu o combate contra ${opponentTeamName} (${honorDelta} Honra do Time). Hora de treinar mais!`,
+        title: `${teamWon ? 'Vitória' : 'Derrota'} do time contra ${opponent.name}`,
+        body: describeBattleResult(log, { isAtk, teamWon, fought, honorDelta, reward }),
         metadata: {
           battleId: freshBattle.id,
-          teamId: p.teamId,
-          opponentTeamName,
+          phase: 'resolved',
+          teamId,
+          opponentTeamName: opponent.name,
           won: teamWon,
           honorDelta,
         },
-        createdAt: resolvedIso,
+        createdAt: now.toISOString(),
       });
     }
 
@@ -294,7 +365,7 @@ export async function buildMyTeamPayload(
     members,
     pendingInvites,
     messages,
-    battles,
+    battles: battles.map(summarizeBattle),
     upgrades,
     myPendingInvites,
   };

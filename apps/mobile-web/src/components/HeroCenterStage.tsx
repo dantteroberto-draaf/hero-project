@@ -15,7 +15,8 @@ import {
   useUpdateHeroAppearance,
 } from '../hooks/useGameData';
 import type { FullHeroPayload } from '../services/api';
-import { HeroCanvas, resolveVisualItems } from './HeroCanvas';
+import { resolveVisualItems } from './HeroCanvas';
+import { HeroOnStage } from './HeroOnStage';
 import { HeroStatsPanel } from './HeroStatsPanel';
 import {
   ItemArtwork,
@@ -272,7 +273,7 @@ export function HeroCenterStage({
           const rect = e.currentTarget.getBoundingClientRect();
           showItemTooltip(displayed, rect.right, rect.top, false);
         }}
-        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 xl:h-[84px] xl:w-[84px] ${
+        className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 backdrop-blur-sm transition-all sm:h-16 sm:w-16 xl:h-[84px] xl:w-[84px] low:h-[52px] low:w-[52px] ${
           displayed?.template
             ? `${RARITY_BORDER_CLASS[displayed.template.rarity]} cursor-grab touch-none select-none active:cursor-grabbing`
             : 'border-white/30 bg-slate-900/45 hover:bg-slate-800/55'
@@ -288,7 +289,7 @@ export function HeroCenterStage({
           <ItemArtwork
             assetKey={displayed.template.assetKey}
             slot={slot}
-            className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] xl:-mb-1 xl:h-16 xl:w-16"
+            className="h-10 w-10 drop-shadow-[1px_1px_0_#0b0f19] low:h-8 low:w-8 xl:-mb-1 xl:h-16 xl:w-16"
           />
         ) : (
           <ItemSlotIcon
@@ -311,7 +312,7 @@ export function HeroCenterStage({
   const isUnequipTargetActive = Boolean(dragState?.active && dragState.source === 'slot');
 
   return (
-    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
+    <div className="grid h-full w-full grid-cols-12 items-stretch gap-2 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px]">
       {/* LEFT COLUMN: Stats panel + Unequipped Backpack (also drop zone to unequip!) */}
       <aside className="col-span-3 flex min-h-0 flex-col gap-2">
         <HeroStatsPanel
@@ -414,14 +415,14 @@ export function HeroCenterStage({
       {/* CENTER STAGE */}
       <section className="relative col-span-5 flex h-full min-h-0 flex-col items-center justify-end">
         {/* Seletor de pose discreto no topo para deixar os pés livres no chão da cena */}
-        <div className="z-20 mb-auto mt-1 flex max-w-full flex-wrap justify-center gap-1 rounded-full border-2 border-slate-950 bg-slate-950/72 p-1 backdrop-blur-sm">
+        <div className="z-20 mb-auto mt-1 flex max-w-full flex-wrap justify-center gap-1 low:mt-0 low:flex-nowrap low:gap-0 low:p-0.5 rounded-full border-2 border-slate-950 bg-slate-950/72 p-1 backdrop-blur-sm">
           {unlockedPoseIds.map((poseId) => (
             <button
               key={poseId}
               type="button"
               disabled={selectPose.isPending}
               onClick={() => selectPose.mutate(poseId)}
-              className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[9px] xl:text-xs font-extrabold transition-colors ${
+              className={`cursor-pointer whitespace-nowrap rounded-full px-2.5 py-0.5 text-[9px] low:px-1.5 xl:text-xs font-extrabold transition-colors ${
                 hero.activePoseId === poseId
                   ? 'bg-yellow-400 text-slate-950'
                   : 'text-slate-200 hover:bg-slate-800'
@@ -443,7 +444,7 @@ export function HeroCenterStage({
                 })
               }
               title="Alternar pose com ou sem arma"
-              className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[9px] xl:text-xs font-extrabold transition-colors ${
+              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] low:px-1.5 xl:text-xs font-extrabold transition-colors ${
                 hero.avatarConfig.showWeapon !== false
                   ? 'bg-emerald-400 text-slate-950'
                   : 'bg-slate-700 text-slate-200'
@@ -455,21 +456,22 @@ export function HeroCenterStage({
           )}
         </div>
 
-        <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-1 pb-0.5 sm:gap-2">
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+        <div className="relative flex min-h-0 w-full flex-1 items-end justify-center">
+          <div className="absolute left-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5 low:top-1/2 low:gap-1">
             {LEFT_SLOTS.map(renderSlotTile)}
           </div>
 
           <div className="flex h-full min-h-0 flex-1 items-end justify-center">
-            <HeroCanvas
+            <HeroOnStage
+              pet={heroData.equippedPet}
               poseId={hero.activePoseId}
               avatarConfig={hero.avatarConfig}
               visualItems={visualItems}
-              className="h-[96%] max-h-[540px] min-h-[300px] w-auto max-w-full shrink-0"
+              className="h-full max-h-[600px] min-h-0"
             />
           </div>
 
-          <div className="z-20 flex flex-col gap-2.5 self-center pb-6">
+          <div className="absolute right-0 top-[42%] z-20 flex -translate-y-1/2 flex-col gap-2.5 low:top-1/2 low:gap-1">
             {RIGHT_SLOTS.map(renderSlotTile)}
           </div>
         </div>

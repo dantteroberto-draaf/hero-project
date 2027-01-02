@@ -1,6 +1,6 @@
 import { PIXEL_INK, PixelPainter, type ColorRamp5, type Point2D } from './pixelPainter';
 import { drawLimb } from './spriteShapes';
-import type { HandPose, HeroSkeleton192, WeaponGrip } from './heroPixelSprites';
+import type { GripStyle, HandPose, HeroSkeleton192, WeaponGrip } from './heroPixelSprites';
 
 /**
  * Mãos e pés do herói (192×256), montados peça a peça: palma, quatro dedos e polegar.
@@ -167,10 +167,17 @@ export function drawFrontForearm192(
   side: -1 | 1,
   skin: ColorRamp5,
   radii: { elbow: number; wrist: number; hand: number },
+  /** Mão de luva; sem luva, é a própria pele. */
+  handRamp: ColorRamp5 = skin,
+  /** Veste o antebraço até o pulso (manga longa). */
+  dress?: (buf: PixelPainter, wrist: Point2D) => void,
 ): void {
   const buf = new PixelPainter(p.width, p.height);
-  buf.shadedCapsule(elbow.x, elbow.y, wrist.x, wrist.y, radii.elbow, radii.wrist, skin);
-  if (pose) drawHand192(buf, elbow, wrist, pose, side, skin, radii.hand);
+  // Com arma, `wrist` é o centro do cabo: o pulso de verdade fica uma palma antes dele
+  const end = pose ? wrist : gripWrist(wrist, elbow, radii.hand);
+  buf.shadedCapsule(elbow.x, elbow.y, end.x, end.y, radii.elbow, radii.wrist, skin);
+  if (pose) drawHand192(buf, elbow, wrist, pose, side, handRamp, radii.hand);
+  dress?.(buf, end);
   buf.outline(PIXEL_INK, 2);
 
   const len = Math.hypot(wrist.x - elbow.x, wrist.y - elbow.y) || 1;
@@ -221,42 +228,63 @@ function gripHands(sk: HeroSkeleton192): { hand: Point2D; elbow: Point2D }[] {
   return hands.map((hand) => ({ hand, elbow: elbowOf(hand) }));
 }
 
-const FINGER_ROWS = [-6.6, -2.2, 2.2, 6.6] as const;
+/** Distância do pulso ao centro do cabo, em unidades da mão. */
+const PALM_LENGTH = 9.5;
 
-/** Parte da mão que fica ATRÁS da arma (palma e, no chinelo, as pontas dos dedos). */
+function gripWrist(hand: Point2D, elbow: Point2D, scale: number): Point2D {
+  const len = Math.hypot(hand.x - elbow.x, hand.y - elbow.y) || 1;
+  const back = PALM_LENGTH * scale;
+  return { x: hand.x - ((hand.x - elbow.x) / len) * back, y: hand.y - ((hand.y - elbow.y) / len) * back };
+}
+
+/** Do mindinho ao indicador: [posição no cabo, nó do dedo, ponta, raio]. */
+const FINGERS: readonly (readonly [h: number, knuckle: number, tip: number, r: number])[] = [
+  [-6.4, 4.6, -1.6, 2.3],
+  [-2.4, 6, -2.8, 2.6],
+  [1.8, 6.6, -3, 2.7],
+  [6, 5.6, -2.2, 2.6],
+];
+
+/** Parte da mão que fica ATRÁS da arma: a palma, saindo do pulso (no chinelo, também os dedos). */
 export function drawGripBehindWeapon192(
   p: PixelPainter,
   sk: HeroSkeleton192,
   skin: ColorRamp5,
   scale: number,
-  flatWeapon: boolean,
+  style: GripStyle,
 ): void {
   if (!sk.weaponGrip) return;
   for (const { hand, elbow } of gripHands(sk)) {
     const g = gripFrame(sk.weaponGrip, hand, elbow, scale);
+    const wrist = gripWrist(hand, elbow, scale);
     const buf = new PixelPainter(p.width, p.height);
-    drawLimb(buf, [g.at(-3, -3), g.at(3.4, -3)], 7.6 * scale, 7.6 * scale, skin, null);
-    if (flatWeapon) {
-      for (const h of FINGER_ROWS) {
-        drawLimb(buf, [g.at(h * 0.9, 0), g.at(h * 0.9, 12.6)], 2.6 * scale, 2.4 * scale, skin);
+    // Base da mão alargando do pulso até a linha dos nós
+    drawLimb(buf, [wrist, g.at(-3.4, -1.4)], 6 * scale, 5.8 * scale, skin, null);
+    drawLimb(buf, [wrist, g.at(3.4, -1.4)], 6 * scale, 6.2 * scale, skin, null);
+    if (style === 'pinch') {
+      for (const [h, , , r] of FINGERS) {
+        drawLimb(buf, [g.at(h * 0.86, 0), g.at(h * 0.8, 8.2)], r * scale, r * 0.9 * scale, skin);
       }
     }
     buf.outline(PIXEL_INK, 2);
-    // Abre a emenda com o pulso: sem traço preto dentro do próprio antebraço
-    const len = Math.hypot(hand.x - elbow.x, hand.y - elbow.y) || 1;
-    const vx = (hand.x - elbow.x) / len;
-    const vy = (hand.y - elbow.y) / len;
-    const reach = 16;
-    for (let y = Math.floor(hand.y) - reach; y <= hand.y + reach; y += 1) {
-      for (let x = Math.floor(hand.x) - reach; x <= hand.x + reach; x += 1) {
-        if (buf.get(x, y) !== PIXEL_INK) continue;
-        const along = Math.max(0, Math.min(len, (x - elbow.x) * vx + (y - elbow.y) * vy));
-        const off = Math.hypot(x - elbow.x - vx * along, y - elbow.y - vy * along);
-        const armRadius = (8.2 - (1.6 * along) / len) * scale;
-        if (off < armRadius) buf.px(x, y, null);
-      }
-    }
+    openWristSeam(buf, elbow, wrist, scale);
     buf.compositeOnto(p);
+  }
+}
+
+/** Abre a emenda com o pulso: sem traço preto dentro do próprio antebraço. */
+function openWristSeam(buf: PixelPainter, elbow: Point2D, wrist: Point2D, scale: number) {
+  const len = Math.hypot(wrist.x - elbow.x, wrist.y - elbow.y) || 1;
+  const vx = (wrist.x - elbow.x) / len;
+  const vy = (wrist.y - elbow.y) / len;
+  const reach = 14;
+  for (let y = Math.floor(wrist.y) - reach; y <= wrist.y + reach; y += 1) {
+    for (let x = Math.floor(wrist.x) - reach; x <= wrist.x + reach; x += 1) {
+      if (buf.get(x, y) !== PIXEL_INK) continue;
+      const along = Math.max(0, Math.min(len, (x - elbow.x) * vx + (y - elbow.y) * vy));
+      const off = Math.hypot(x - elbow.x - vx * along, y - elbow.y - vy * along);
+      if (off < (8.2 - (1.6 * along) / len) * scale) buf.px(x, y, null);
+    }
   }
 }
 
@@ -266,24 +294,28 @@ export function drawGripOverWeapon192(
   sk: HeroSkeleton192,
   skin: ColorRamp5,
   scale: number,
-  flatWeapon: boolean,
+  style: GripStyle,
 ): void {
-  if (!sk.weaponGrip) return;
+  if (!sk.weaponGrip || style === 'shield') return;
   for (const { hand, elbow } of gripHands(sk)) {
     const g = gripFrame(sk.weaponGrip, hand, elbow, scale);
     const buf = new PixelPainter(p.width, p.height);
-    if (flatWeapon) {
-      drawLimb(buf, [g.at(-3, -8), g.at(1, -4.4), g.at(6.4, -0.6)], 3.8 * scale, 2.8 * scale, skin);
-    } else {
-      for (const h of FINGER_ROWS) {
-        drawLimb(buf, [g.at(h, 6.2), g.at(h, -3.4)], 2.9 * scale, 2.6 * scale, skin);
+    const thumb: readonly Vec[] =
+      style === 'pinch' ? [[-1, -9], [3, -5.6], [7.4, -1.6]] : [[3.4, -8.4], [8.2, -5.4], [9.6, 0.6]];
+    if (style === 'handle') {
+      for (const [h, knuckle, tip, r] of FINGERS) {
+        drawLimb(buf, [g.at(h, knuckle), g.at(h, tip)], r * scale, r * 0.92 * scale, skin);
       }
-      drawLimb(buf, [g.at(2.4, -8), g.at(6.4, -5), g.at(8.4, 1.6)], 3.1 * scale, 2.6 * scale, skin);
     }
+    drawLimb(buf, thumb.map(([h, c]) => g.at(h, c)), 3.2 * scale, 2.4 * scale, skin);
+    // Unha do polegar
+    const nail = g.at(...thumb[2]!);
+    buf.px(nail.x, nail.y, skin.spec);
+    buf.px(nail.x + 1, nail.y, skin.spec);
     buf.outline(PIXEL_INK, 1);
     // Sem traço preto entre os dedos e a palma que já está atrás do cabo
-    for (let y = Math.floor(hand.y) - 16; y <= hand.y + 16; y += 1) {
-      for (let x = Math.floor(hand.x) - 16; x <= hand.x + 16; x += 1) {
+    for (let y = Math.floor(hand.y) - 18; y <= hand.y + 18; y += 1) {
+      for (let x = Math.floor(hand.x) - 18; x <= hand.x + 18; x += 1) {
         if (buf.get(x, y) !== PIXEL_INK) continue;
         const under = p.get(x, y);
         if (under === skin.base || under === skin.hi || under === skin.sh) buf.px(x, y, skin.dk);

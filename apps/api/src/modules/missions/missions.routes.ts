@@ -3,11 +3,10 @@ import {
   MAX_ENERGY,
   REGIONS,
   applyXpGain,
-  calculateEffectiveStats,
   calculatePveDropBonus,
   calculateSellPricePilas,
   estimateItemBasePilasValue,
-  extractVisualAssetKeys,
+  getMissionEnemyVisual,
   getRegionById,
   getRegionUnlockLevel,
   rollScaledItemBonusStats,
@@ -17,7 +16,9 @@ import {
 } from '@hero/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { loadHeroCombatProfile } from '../heroes/combat-profile.js';
+import { bonusesOf, loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { recordPatrolActivity } from '../patrol/patrol.service.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
@@ -168,44 +169,19 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       throw new HttpError(404, 'MISSION_NOT_FOUND', 'Template da missão não encontrado.');
     }
 
-    const inventory = await repo.listHeroInventory(state.hero.id);
-    const effective = calculateEffectiveStats({
-      baseStats: state.hero.stats,
-      equippedItems: inventory,
-      skillsBoosterPercent: state.skillsBoosterPercent,
-      teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-    });
+    const { effective, combatant, pet } = await loadHeroCombatProfile(
+      repo,
+      state.hero,
+      bonusesOf(state),
+    );
 
     let won = true;
     let combatLog: CombatLog | null = null;
 
     if (template.type === 'combat' && template.enemyConfig) {
       const enemy = template.enemyConfig;
-      const hash = [...template.id].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-      const enemyHairs = ['espetado', 'moicano', 'topete_elvis', 'anime_sasuke', 'curto_classico', 'black_power'];
-      const enemySkins = ['#f1c27d', '#e0ac69', '#c68642', '#f9d5b2'];
-      const enemyGear = [
-        'suit_sindico_plantao',
-        'suit_gari_reluzente',
-        'suit_vaqueiro_cosmico',
-        'suit_junino_remendado',
-      ];
-      const enemySuits = ['#7f1d1d', '#312e81', '#064e3b', '#581c87', '#1e293b'];
       combatLog = simulateCombat(
-        {
-          id: state.hero.id,
-          name: state.hero.name,
-          title: state.hero.title,
-          level: state.hero.level,
-          stats: effective.stats,
-          weaponDamage: effective.weaponDamage,
-          specialEffects: effective.specialEffects,
-          visual: {
-            poseId: state.hero.activePoseId,
-            avatarConfig: state.hero.avatarConfig,
-            equippedAssetKeys: extractVisualAssetKeys(inventory),
-          },
-        },
+        combatant,
         {
           id: `enemy:${template.id}`,
           name: enemy.name,
@@ -218,26 +194,7 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
             sorte: enemy.sorte,
           },
           weaponDamage: enemy.weaponDamage,
-          visual: {
-            poseId: hash % 2 === 0 ? 'punho_erguido' : 'disparo_teia',
-            avatarConfig: {
-              gender: hash % 5 === 0 ? 'feminino' : 'masculino',
-              skinTone: enemySkins[hash % enemySkins.length]!,
-              hairStyle: enemyHairs[hash % enemyHairs.length]!,
-              hairColor: hash % 3 === 0 ? '#dc2626' : '#1f2937',
-              faceStyle: 'serio',
-              eyeStyle: 'determinado',
-              eyebrowStyle: 'brava',
-              mouthStyle: 'determinado',
-              suitPrimaryColor: enemySuits[hash % enemySuits.length]!,
-              suitSecondaryColor: '#facc15',
-            },
-            equippedAssetKeys: {
-              suit: enemyGear[hash % enemyGear.length]!,
-              belt: hash % 3 === 0 ? 'belt_campeao_bairro' : 'belt_fivela_rodeio',
-              weapon: hash % 2 === 0 ? 'weapon_chinelo_arremesso' : 'weapon_vassoura_piacava_turbo',
-            },
-          },
+          visual: getMissionEnemyVisual(template.id),
         },
         { seed: activeMission.id },
       );
@@ -297,6 +254,12 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
 
     await repo.updateActiveMission(activeMission.id, { status: 'claimed' });
     await recordPatrolActivity(repo, state.hero.id, 'missions', now);
+    await recordAchievements(repo, state.hero.id, {
+      missions_completed: 1,
+      combat_missions_won: combatLog && won ? 1 : 0,
+      items_dropped: droppedItem ? 1 : 0,
+      battles_with_pet: combatLog && pet ? 1 : 0,
+    });
 
     return {
       won,
@@ -308,5 +271,28 @@ export const missionsRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ct
       combatLog,
       hero: updatedHero,
     };
+  });
+
+  // Desistir libera o herói na hora, mas não devolve Energia nem paga recompensa.
+  fastify.post('/missions/cancel', { preHandler: ctx.requireAuth }, async (request) => {
+    const userId = getAuthUserId(request);
+    const repo = ctx.getRepository();
+    const now = ctx.now();
+
+    const state = await loadConsolidatedHero(repo, userId, now);
+    const activeMission = await repo.findRunningMission(state.hero.id);
+    if (!activeMission) {
+      throw new HttpError(404, 'NO_ACTIVE_MISSION', 'Nenhuma missão em andamento.');
+    }
+    if (now.getTime() >= new Date(activeMission.endsAt).getTime()) {
+      throw new HttpError(
+        409,
+        'MISSION_ALREADY_FINISHED',
+        'A missão já terminou: resgate a recompensa em vez de cancelar.',
+      );
+    }
+
+    await repo.updateActiveMission(activeMission.id, { status: 'cancelled' });
+    return { cancelledMissionId: activeMission.id, hero: state.hero };
   });
 };

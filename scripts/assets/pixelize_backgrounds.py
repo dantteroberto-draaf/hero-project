@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Pixeliza os 6 cenários (`public/scenes/*.png`) e 6 mapas regionais (`public/regions/*.png`)
+Pixeliza os 6 mapas regionais (`public/regions/*.png`)
 para estética 16-bit (320×180 -> paleta adaptativa de 48 cores sem dither -> upscale 4× NEAREST 1280×720).
 Salva backup dos originais fora do repositório em scratch/bg_originals/.
+Os cenários (`public/scenes`) são desenhados em pixel nativo por `draw_scenes.py`.
 """
 from pathlib import Path
 import shutil
@@ -14,7 +15,6 @@ BACKUP_ROOT = Path(
 )
 
 TARGET_DIRS = [
-    ("scenes", REPO_ROOT / "apps/mobile-web/public/scenes"),
     ("regions", REPO_ROOT / "apps/mobile-web/public/regions"),
 ]
 

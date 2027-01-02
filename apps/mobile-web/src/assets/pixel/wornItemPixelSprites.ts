@@ -1,5 +1,8 @@
 import type { HeroSkeleton192 } from './heroPixelSprites';
-import { PIXEL_INK, PixelPainter, buildColorRamp5, type Point2D } from './pixelPainter';
+import { PIXEL_INK, PixelPainter, buildColorRamp5, type ColorRamp5, type Point2D } from './pixelPainter';
+import { PARODY_BOOTS, PARODY_CAPES, PARODY_CUFFS, PARODY_HEADS, PARODY_WEAPONS } from './parodyWorn';
+import { relief } from './reliefKit';
+import { HERO_KIT_BOOTS, HERO_KIT_CAPES, HERO_KIT_CUFFS, HERO_KIT_HEADS } from './heroKitSprites';
 import { drawLimb } from './spriteShapes';
 
 /**
@@ -13,7 +16,6 @@ const R_RED = buildColorRamp5('#dc2626');
 const R_CREAM = buildColorRamp5('#fffdf5');
 const R_STEEL = buildColorRamp5('#cbd5e1');
 const R_LEATHER = buildColorRamp5('#92400e');
-const R_CYAN = buildColorRamp5('#06b6d4');
 const R_SKY = buildColorRamp5('#0284c7');
 const R_PURPLE = buildColorRamp5('#7e22ce');
 const R_WOOD = buildColorRamp5('#b45309');
@@ -25,6 +27,22 @@ export function drawWornCape192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   const topY = sk.torsoTop.y + 2;
   const cx = sk.torsoTop.x;
   const botY = Math.min(228, sk.torsoBottom.y + 76);
+
+  const generic = HERO_KIT_CAPES[assetKey];
+  if (generic) {
+    generic({ p: buf, cx, topY, botY, topHalf: 27, botHalf: 54, unit: 10 });
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
+
+  const parody = PARODY_CAPES[assetKey];
+  if (parody) {
+    parody({ p: buf, cx, topY, botY });
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
 
   if (assetKey.includes('lona')) {
     buf.poly(
@@ -111,23 +129,86 @@ export function drawWornCape192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   buf.compositeOnto(p);
 }
 
-/** Calçados seguem a mesma forma do pé descalço (`drawBareFoot192`): de frente, abrindo p/ fora. */
-export function drawWornBoots192(p: PixelPainter, sk: HeroSkeleton192, assetKey: string): void {
-  for (const side of [-1, 1] as const) {
-    const ankle = side === -1 ? sk.lAnkle : sk.rAnkle;
-    const buf = new PixelPainter(p.width, p.height);
-    const at = (out: number, down: number): Point2D => ({
-      x: ankle.x + out * side,
-      y: ankle.y + down,
-    });
-    if (assetKey.includes('luzinha')) drawLightSneaker(buf, at);
-    else drawSockSandal(buf, at);
-    buf.outline(PIXEL_INK, 2);
-    buf.compositeOnto(p);
-  }
+/** Boca do cano: elipse em volta da canela. A metade de trás fica atrás da perna. */
+export interface BootCuff {
+  /** Altura da boca em relação ao tornozelo (negativo = para cima). */
+  top: number;
+  /** Meia largura e achatamento da elipse. */
+  rx: number;
+  ry: number;
+  tone: ColorRamp5;
+  /** Espessura da borda da frente. */
+  rim: number;
+  /** Efeitos que saem de dentro do cano (fogo, fumaça), por trás da perna. */
+  behind?: (p: PixelPainter, at: FootPoint) => void;
+  /** Efeitos na borda da frente. */
+  front?: (p: PixelPainter, at: FootPoint) => void;
 }
 
-type FootPoint = (out: number, down: number) => Point2D;
+const SNEAKER_CUFF: BootCuff = { top: -11, rx: 11, ry: 3, tone: R_DARK, rim: 4 };
+const SOCK_CUFF: BootCuff = { top: -21, rx: 11, ry: 3, tone: R_CREAM, rim: 3 };
+
+function bootCuff(assetKey: string): BootCuff {
+  return HERO_KIT_CUFFS[assetKey] ?? PARODY_CUFFS[assetKey] ?? (assetKey.includes('luzinha') ? SNEAKER_CUFF : SOCK_CUFF);
+}
+
+/** O pé fica reto no chão, mas o cano acompanha a inclinação da canela. */
+function footFrame(sk: HeroSkeleton192, side: -1 | 1): FootPoint {
+  const ankle = side === -1 ? sk.lAnkle : sk.rAnkle;
+  const knee = side === -1 ? sk.lKnee : sk.rKnee;
+  const lean = (ankle.x - knee.x) / Math.max(12, ankle.y - knee.y);
+  return (out, down) => ({
+    x: ankle.x + out * side + (down < 0 ? Math.round(lean * down) : 0),
+    y: ankle.y + down,
+  });
+}
+
+/** Fundo do cano e tudo que sai dele: vai ANTES do corpo, para a perna entrar na bota. */
+export function drawWornBootsBehind192(p: PixelPainter, sk: HeroSkeleton192, assetKey: string): void {
+  for (const side of [-1, 1] as const) drawBootBehind(p, footFrame(sk, side), assetKey);
+}
+
+/** Calçados seguem a mesma forma do pé descalço (`drawBareFoot192`): de frente, abrindo p/ fora. */
+export function drawWornBoots192(p: PixelPainter, sk: HeroSkeleton192, assetKey: string): void {
+  for (const side of [-1, 1] as const) drawBootFront(p, footFrame(sk, side), assetKey);
+}
+
+export function drawBootBehind(p: PixelPainter, at: FootPoint, assetKey: string): void {
+  const cuff = bootCuff(assetKey);
+  const buf = new PixelPainter(p.width, p.height);
+  cuff.behind?.(buf, at);
+  const c = at(0, cuff.top);
+  buf.ellipse(c.x, c.y, cuff.rx, cuff.ry + 1, cuff.tone.sh);
+  buf.ellipse(c.x, c.y + 1, cuff.rx - 2, cuff.ry, cuff.tone.dk);
+  buf.outline(PIXEL_INK, 2);
+  buf.compositeOnto(p);
+}
+
+export function drawBootFront(p: PixelPainter, at: FootPoint, assetKey: string): void {
+  const cuff = bootCuff(assetKey);
+  const buf = new PixelPainter(p.width, p.height);
+  const custom = HERO_KIT_BOOTS[assetKey] ?? PARODY_BOOTS[assetKey];
+  if (custom) custom(buf, at);
+  else if (assetKey.includes('luzinha')) drawLightSneaker(buf, at);
+  else drawSockSandal(buf, at);
+  // Recorta a boca em curva: a perna aparece por dentro e a borda passa na frente dela
+  const c = at(0, cuff.top);
+  for (let dx = -cuff.rx - 6; dx <= cuff.rx + 6; dx += 1) {
+    const u = Math.min(1, Math.abs(dx) / cuff.rx);
+    const lip = Math.round(c.y + cuff.ry * Math.sqrt(1 - u * u));
+    for (let y = c.y - 24; y < lip; y += 1) buf.px(c.x + dx, y, null);
+    if (Math.abs(dx) > cuff.rx) continue;
+    for (let k = 0; k < cuff.rim; k += 1) {
+      const lit = dx > cuff.rx * 0.5 ? cuff.tone.sh : cuff.tone.base;
+      buf.px(c.x + dx, lip + k, k === 0 ? cuff.tone.spec : k === cuff.rim - 1 ? cuff.tone.sh : lit);
+    }
+  }
+  cuff.front?.(buf, at);
+  buf.outline(PIXEL_INK, 2);
+  buf.compositeOnto(p);
+}
+
+export type FootPoint = (out: number, down: number) => Point2D;
 
 /** Preenche uma faixa horizontal entre duas distâncias do tornozelo. */
 function footBand(
@@ -146,11 +227,9 @@ function footBand(
 
 function drawLightSneaker(p: PixelPainter, at: FootPoint) {
   // Cano, corpo do tênis e biqueira
-  drawLimb(p, [at(0, -7), at(2, 3)], 9.4, 9.4, R_SKY, null);
+  drawLimb(p, [at(0, -7), at(2, 3)], 10.6, 9.6, R_SKY, null);
   drawLimb(p, [at(-2, 4), at(9, 4.4)], 7.6, 6.6, R_SKY);
   drawLimb(p, [at(-3, 6.4), at(8, 6.6)], 5, 4.4, R_CREAM);
-  // Gola acolchoada
-  drawLimb(p, [at(-7.4, -11), at(7.4, -11)], 3.2, 3.2, R_DARK);
   // Língua e cadarços
   drawLimb(p, [at(0.4, -8), at(1.8, 1)], 3.4, 3.8, R_CREAM);
   for (const down of [-6, -3, 0]) {
@@ -173,19 +252,14 @@ function drawLightSneaker(p: PixelPainter, at: FootPoint) {
 
 function drawSockSandal(p: PixelPainter, at: FootPoint) {
   // Meia de algodão: cano, peito do pé e bico
-  drawLimb(p, [at(0, -17), at(0.6, 0)], 8.6, 8.2, R_CREAM, null);
+  drawLimb(p, [at(0, -17), at(0.6, 0)], 10.4, 8.8, R_CREAM, null);
   drawLimb(p, [at(1, -2), at(2.6, 4)], 8.2, 8.6, R_CREAM, null);
   drawLimb(p, [at(-1.6, 5), at(8.8, 4.8)], 7, 6, R_CREAM, null);
-  footBand(p, at, -9, 9, -20, -19, R_CREAM.sh);
-  footBand(p, at, -7.6, 7.6, -16, -14, '#dc2626');
-  footBand(p, at, -7.6, 7.6, -11, -10, '#2563eb');
+  footBand(p, at, -9.4, 9.4, -13, -11, '#dc2626');
+  footBand(p, at, -8.8, 8.8, -8, -7, '#2563eb');
   // Dobrinhas da meia
   for (const [out, down] of [[-5, -5], [3, -4]] as const) {
     p.hline(at(out, 0).x, at(out + 4, 0).x, at(0, down).y, R_CREAM.sh);
-  }
-  // Boca reta do cano
-  for (let down = -30; down < -20; down += 1) {
-    for (let out = -12; out <= 12; out += 1) p.px(at(out, 0).x, at(0, down).y, null);
   }
   // Sola de couro
   footBand(p, at, -9.6, 15.6, 10, 13, R_LEATHER.sh);
@@ -203,6 +277,23 @@ export function drawWornHead192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   const buf = new PixelPainter(p.width, p.height);
   const cx = sk.head.x;
   const cy = sk.head.y;
+
+  const mask = HERO_KIT_HEADS[assetKey];
+  if (mask) {
+    // Máscaras acompanham os olhos quando o rosto vira
+    mask(buf, cx + (sk.faceTurn ?? 0), cy);
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
+
+  const parody = PARODY_HEADS[assetKey];
+  if (parody) {
+    parody(buf, cx, cy);
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
 
   if (assetKey.includes('capacete')) {
     buf.shadedSphere(cx, cy - 6, 31, 28, R_RED, true);
@@ -248,19 +339,7 @@ export function drawWornHead192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   }
 
   if (assetKey.includes('juliet')) {
-    buf.rect(cx - 24, cy - 6, 20, 14, R_LEATHER.hi);
-    buf.rect(cx + 4, cy - 6, 20, 14, R_LEATHER.hi);
-    // Fita crepe bege na ponte
-    buf.rect(cx - 5, cy - 3, 10, 5, '#fef3c7');
-    buf.hline(cx - 5, cx + 4, cy - 3, '#fde68a');
-    // Lentes espelhadas ciano com reflexo duplo
-    buf.rect(cx - 22, cy - 4, 16, 10, R_CYAN.base);
-    buf.line(cx - 18, cy - 4, cx - 10, cy + 5, '#ffffff', 1);
-    buf.line(cx - 13, cy - 4, cx - 8, cy + 2, '#cffafe', 0);
-    buf.rect(cx + 6, cy - 4, 16, 10, R_CYAN.base);
-    buf.line(cx + 10, cy - 4, cx + 18, cy + 5, '#ffffff', 1);
-    buf.line(cx + 15, cy - 4, cx + 20, cy + 2, '#cffafe', 0);
-    buf.outline(PIXEL_INK, 2);
+    drawJuliet(buf, cx + (sk.faceTurn ?? 0), cy);
     buf.compositeOnto(p);
     return;
   }
@@ -280,6 +359,62 @@ export function drawWornHead192(p: PixelPainter, sk: HeroSkeleton192, assetKey: 
   buf.compositeOnto(p);
 }
 
+/** Lente espelhada: do ciano no alto ao laranja embaixo, como óleo na água. */
+const MIRROR = ['#d9fbff', '#7ee8fb', '#22b8ee', '#2f6fe4', '#7a4be0', '#d64fae', '#ff8a4a'] as const;
+
+/** Juliet de papelão: armação curva que abraça o rosto, lentes oblíquas espelhadas e fita na ponte. */
+function drawJuliet(buf: PixelPainter, cx: number, cy: number) {
+  const card = buildColorRamp5('#c08a4e');
+  const lensShape = (s: number, grow: number): Point2D[] =>
+    (
+      [
+        [3.4 - grow, -4.6 - grow],
+        [12, -7 - grow],
+        [21.6 + grow, -6.4 - grow],
+        [23.4 + grow, -1.6],
+        [19.6 + grow * 0.7, 5.4 + grow],
+        [11.6, 7.6 + grow],
+        [5.4 - grow * 0.6, 4.4 + grow],
+      ] as const
+    ).map(([x, y]) => ({ x: cx + s * x, y: cy + y }));
+  // Hastes que somem atrás das orelhas
+  for (const s of [-1, 1]) {
+    drawLimb(buf, [{ x: cx + s * 22, y: cy - 4 }, { x: cx + s * 26.4, y: cy - 2.4 }], 2.4, 2, card);
+  }
+  // Ponte em arco sobre o nariz
+  drawLimb(buf, [{ x: cx - 5, y: cy - 3 }, { x: cx, y: cy - 4.6 }, { x: cx + 5, y: cy - 3 }], 2, 2, card);
+  for (const s of [-1, 1]) {
+    relief(buf, card, (m) => m.poly(lensShape(s, 2), '#fff'), { depth: 1 });
+    const mask = new PixelPainter(buf.width, buf.height);
+    mask.poly(lensShape(s, 0), '#fff');
+    for (let y = cy - 8; y <= cy + 9; y += 1) {
+      for (let x = Math.min(cx, cx + s * 26); x <= Math.max(cx, cx + s * 26); x += 1) {
+        if (!mask.get(x, y)) continue;
+        // Faixas em curva acompanham o abaulado da lente; dither de um pixel na passagem
+        const t = (y - cy + 7) / 14 + ((x - cx - s * 12) / 26) ** 2 * 0.5 + ((x + y) % 2 ? 0.05 : -0.05);
+        const i = Math.max(0, Math.min(MIRROR.length - 1, Math.floor(t * MIRROR.length)));
+        const edge = !mask.get(x, y - 1) || !mask.get(x + 1, y);
+        buf.px(x, y, edge ? '#1b3f8f' : MIRROR[i]!);
+      }
+    }
+    // Reflexo diagonal, sempre vindo do alto-esquerda
+    const gx = cx + s * 12.5;
+    for (let k = 0; k < 7; k += 1) {
+      for (const dx of [0, 1, 4]) {
+        const x = Math.round(gx - 1 + dx - k * 0.8);
+        const y = cy - 5 + k;
+        if (mask.get(x, y) && mask.get(x, y - 1)) buf.px(x, y, '#ffffff');
+      }
+    }
+    // Parafuso na dobradiça
+    buf.px(cx + s * 23, cy - 4, '#ffffff');
+  }
+  // Fita crepe segurando a ponte
+  buf.poly([{ x: cx - 3, y: cy - 7 }, { x: cx + 3, y: cy - 6 }, { x: cx + 2, y: cy }, { x: cx - 3, y: cy - 1 }], '#fff3d1');
+  buf.line(cx - 2, cy - 4, cx + 2, cy - 3, '#d9c08c', 0);
+  buf.outline(PIXEL_INK, 1);
+}
+
 export function drawWornWeapon192(p: PixelPainter, sk: HeroSkeleton192, assetKey: string): void {
   const grip = sk.weaponGrip;
   if (!grip) return;
@@ -294,28 +429,45 @@ export function drawWornWeapon192(p: PixelPainter, sk: HeroSkeleton192, assetKey
   const px = -uy;
   const py = ux;
 
+  const parody = PARODY_WEAPONS[assetKey];
+  if (parody) {
+    parody({
+      p: buf,
+      hand: grip.primaryHand,
+      start: s,
+      end: e,
+      dir: { x: ux, y: uy },
+      // Lado de fora do corpo, perpendicular ao cabo
+      out: px * (grip.primaryHand.x - sk.torsoTop.x) >= 0 ? { x: px, y: py } : { x: -px, y: -py },
+      pull: grip.stringHand,
+    });
+    buf.outline(PIXEL_INK, 2);
+    buf.compositeOnto(p);
+    return;
+  }
+
   if (assetKey.includes('rodo')) {
     buf.shadedCapsule(s.x, s.y, e.x, e.y, 3.6, 3.6, R_STEEL);
     buf.shadedSphere(s.x, s.y, 6.0, 6.0, R_GOLD, true);
     buf.poly(
       [
-        { x: e.x + px * 22, y: e.y + py * 22 },
-        { x: e.x - px * 22, y: e.y - py * 22 },
-        { x: e.x - px * 22 + ux * 10, y: e.y - py * 22 + uy * 10 },
-        { x: e.x + px * 22 + ux * 10, y: e.y + py * 22 + uy * 10 },
+        { x: e.x + px * 19, y: e.y + py * 19 },
+        { x: e.x - px * 19, y: e.y - py * 19 },
+        { x: e.x - px * 19 + ux * 10, y: e.y - py * 19 + uy * 10 },
+        { x: e.x + px * 19 + ux * 10, y: e.y + py * 19 + uy * 10 },
       ],
       R_PURPLE.base,
     );
     buf.line(
-      e.x + px * 22 + ux * 12,
-      e.y + py * 22 + uy * 12,
-      e.x - px * 22 + ux * 12,
-      e.y - py * 22 + uy * 12,
+      e.x + px * 19 + ux * 12,
+      e.y + py * 19 + uy * 12,
+      e.x - px * 19 + ux * 12,
+      e.y - py * 19 + uy * 12,
       '#22d3ee',
       2,
     );
-    buf.ellipse(e.x + px * 25, e.y + py * 25, 2.0, 2.0, '#fde047');
-    buf.ellipse(e.x - px * 25 + ux * 8, e.y - py * 25 + uy * 8, 2.0, 2.0, '#22d3ee');
+    buf.ellipse(e.x + px * 21, e.y + py * 21, 2.0, 2.0, '#fde047');
+    buf.ellipse(e.x - px * 21 + ux * 8, e.y - py * 21 + uy * 8, 2.0, 2.0, '#22d3ee');
     buf.outline(PIXEL_INK, 2);
     buf.compositeOnto(p);
     return;

@@ -9,6 +9,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { loadConsolidatedHero } from '../heroes/hero-state.service.js';
+import { recordAchievements } from '../achievements/achievements.service.js';
 import { HttpError } from '../http-error.js';
 import { getAuthUserId, type ApiContext } from '../route-context.js';
 import { loadHeroDailyPatrolState } from './patrol.service.js';
@@ -152,6 +153,7 @@ export const patrolRoutes: FastifyPluginAsync<ApiContext> = async (fastify, ctx)
 
     const updatedRecord = { ...record, bonusClaimed: true };
     await repo.upsertDailyPatrolProgress(updatedRecord);
+    await recordAchievements(repo, state.hero.id, { patrol_bonuses: 1 });
 
     const patrol = buildDailyPatrolState(
       updatedRecord,

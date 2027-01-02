@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:local": "tsx watch src/server.ts local",
+    "dev:local:60": "tsx watch src/server.ts local 60",
     "dev:supabase": "tsx watch src/server.ts supabase",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",

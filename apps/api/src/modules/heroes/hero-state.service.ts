@@ -1,6 +1,5 @@
 import {
   MAX_TRAINING_ENERGY,
-  calculateEffectiveStats,
   calculateHeroCourage,
   calculateHeroEnergy,
   calculateMaxHp,
@@ -16,9 +15,11 @@ import {
   type TeamBonuses,
   type TeamRole,
 } from '@hero/shared';
+import { loadAchievementsState } from '../achievements/achievements.service.js';
 import { loadHeroDailyPatrolState } from '../patrol/patrol.service.js';
 import type { GameRepository, HeroPatch } from '../../db/repository.js';
 import { HttpError } from '../http-error.js';
+import { loadHeroCombatProfile } from './combat-profile.js';
 
 export interface ConsolidatedHeroState {
   hero: Hero;
@@ -30,6 +31,14 @@ export interface ConsolidatedHeroState {
   team: Team | null;
   teamRole: TeamRole | null;
   teamBonuses: TeamBonuses;
+}
+
+/** Percentuais que entram na ficha de combate do próprio jogador. */
+export function bonusesOf(state: ConsolidatedHeroState) {
+  return {
+    skillsBoosterPercent: state.skillsBoosterPercent,
+    teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
+  };
 }
 
 export function getActiveBoosterByType(
@@ -158,22 +167,18 @@ export async function buildFullHeroPayload(
   state: ConsolidatedHeroState,
   now: Date,
 ) {
-  const [inventory, unlockedPoseIds, activeMission, activeTraining, unreadMessagesCount, patrolState] =
+  const [profile, unlockedPoseIds, activeMission, activeTraining, unreadMessagesCount, patrolState, achievements] =
     await Promise.all([
-      repo.listHeroInventory(state.hero.id),
+      loadHeroCombatProfile(repo, state.hero, bonusesOf(state)),
       repo.listHeroPoseIds(state.hero.id),
       repo.findRunningMission(state.hero.id),
       repo.findRunningTraining(state.hero.id),
       repo.countUnreadHeroMessages(state.hero.id),
       loadHeroDailyPatrolState(repo, state.hero, now),
+      loadAchievementsState(repo, state.hero),
     ]);
 
-  const effective = calculateEffectiveStats({
-    baseStats: state.hero.stats,
-    equippedItems: inventory,
-    skillsBoosterPercent: state.skillsBoosterPercent,
-    teamSkillsBonusPercent: state.teamBonuses.skillsBaseBonusPercent,
-  });
+  const { inventory, effective, pet } = profile;
 
   const maxHp = calculateMaxHp(effective.stats.resistencia, state.hero.level);
   const nowMs = now.getTime();
@@ -219,6 +224,8 @@ export async function buildFullHeroPayload(
       streak: patrolState.streak,
       bestStreak: patrolState.bestStreak,
     },
+    equippedPet: pet ? { assetKey: pet.template.assetKey, name: pet.combatPet.name } : null,
+    achievementsSummary: { claimableCount: achievements.claimableCount },
     equippedItems: inventory.filter((item) => item.isEquipped),
     transmogItems: inventory.filter((item) => item.isTransmog),
     activeMission: activeMission

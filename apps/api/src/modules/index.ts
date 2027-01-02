@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { achievementsRoutes } from './achievements/achievements.routes.js';
 import { boostersRoutes } from './boosters/boosters.routes.js';
 import { duelsRoutes } from './duels/duels.routes.js';
 import { healthRoutes } from './health/health.routes.js';
@@ -7,6 +8,7 @@ import { inboxRoutes } from './inbox/inbox.routes.js';
 import { inventoryRoutes } from './inventory/inventory.routes.js';
 import { missionsRoutes } from './missions/missions.routes.js';
 import { patrolRoutes } from './patrol/patrol.routes.js';
+import { petsRoutes } from './pets/pets.routes.js';
 import { rankingsRoutes } from './rankings/rankings.routes.js';
 import { resourcesRoutes } from './resources/resources.routes.js';
 import type { ApiContext } from './route-context.js';
@@ -28,4 +30,6 @@ export const registerModules: FastifyPluginAsync<ApiContext> = async (fastify, c
   await fastify.register(teamsRoutes, ctx);
   await fastify.register(patrolRoutes, ctx);
   await fastify.register(inboxRoutes, ctx);
+  await fastify.register(achievementsRoutes, ctx);
+  await fastify.register(petsRoutes, ctx);
 };

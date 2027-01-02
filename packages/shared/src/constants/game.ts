@@ -280,6 +280,8 @@ export const TEAM_REGEN_PERCENT_PER_LEVEL = 5;
 export const TEAM_SKILLS_BASE_PERCENT_PER_LEVEL = 2;
 export const TEAM_MAX_UPGRADE_LEVEL = 10;
 export const TEAM_ELO_K_FACTOR = 32;
+/** Depois de ser atacado, o time fica protegido por este tempo. */
+export const TEAM_BATTLE_PROTECTION_MINUTES = 30;
 
 export const TEAM_ROLE_LABELS_PT: Readonly<Record<TeamRole, string>> = {
   lider: 'Líder',
@@ -375,6 +377,16 @@ export const HERO_POSE_CATALOG: readonly HeroPoseCatalogItem[] = [
     costChurros: 0,
   },
   {
+    id: 'postura_lateral',
+    name: 'Postura Clássica 3/4',
+    shortLabel: 'Clássica',
+    description: 'Braços relaxados e corpo de ladinho, igual foto de RG que deu certo.',
+    riveStateName: 'pose_classic_three_quarter',
+    unlockSource: 'starter',
+    costPilas: 0,
+    costChurros: 0,
+  },
+  {
     id: 'pouso_heroi',
     name: 'Pouso de Herói',
     shortLabel: 'Pouso',
@@ -425,6 +437,11 @@ export const HERO_POSE_CATALOG: readonly HeroPoseCatalogItem[] = [
     costChurros: 5,
   },
 ] as const;
+
+/** Poses gratuitas, liberadas desde a criação do herói. */
+export const STARTER_POSE_IDS: readonly string[] = HERO_POSE_CATALOG.filter(
+  (pose) => pose.unlockSource === 'starter',
+).map((pose) => pose.id);
 
 export const HERO_COMIC_TITLES: readonly string[] = [
   'Terror do Boleto',
@@ -487,6 +504,8 @@ export const DAILY_PATROL_STREAK_STEP_PCT = 15;
 export const DAILY_PATROL_STREAK_MAX_PCT = 75;
 
 import type {
+  BeardStyle,
+  EarStyle,
   EyeStyle,
   EyebrowStyle,
   FaceShape,
@@ -510,6 +529,11 @@ export const AVATAR_EYE_STYLES: readonly AvatarOption<EyeStyle>[] = [
   { id: 'fofo', label: 'Fofo' },
   { id: 'desconfiado', label: 'Malandro' },
   { id: 'fechado', label: 'Zen ^ ^' },
+  { id: 'vesgo', label: 'Vesgo' },
+  { id: 'arregalado', label: 'Arregalado' },
+  { id: 'sono', label: 'Sono' },
+  { id: 'estrela', label: 'Estrela' },
+  { id: 'piscadinha', label: 'Piscadinha' },
 ] as const;
 
 export const AVATAR_MOUTH_STYLES: readonly AvatarOption<MouthStyle>[] = [
@@ -519,6 +543,11 @@ export const AVATAR_MOUTH_STYLES: readonly AvatarOption<MouthStyle>[] = [
   { id: 'malandro', label: 'De Canto' },
   { id: 'surpreso', label: 'Empolgado' },
   { id: 'determinado', label: 'Brabo' },
+  { id: 'lingua_fora', label: 'Língua de Fora' },
+  { id: 'dente_faltando', label: 'Banguela' },
+  { id: 'grito', label: 'Grito de Gol' },
+  { id: 'biquinho', label: 'Biquinho' },
+  { id: 'palito', label: 'Palito no Canto' },
 ] as const;
 
 export const AVATAR_EYEBROW_STYLES: readonly AvatarOption<EyebrowStyle>[] = [
@@ -537,6 +566,30 @@ export const AVATAR_NOSE_STYLES: readonly AvatarOption<NoseStyle>[] = [
   { id: 'arrebitado', label: 'Arrebitado' },
   { id: 'largo', label: 'Largo' },
   { id: 'fino', label: 'Fino' },
+  { id: 'gancho', label: 'Gancho' },
+  { id: 'porquinho', label: 'Porquinho' },
+  { id: 'comprido', label: 'Comprido' },
+  { id: 'bolinha', label: 'Bolinha' },
+] as const;
+
+export const AVATAR_EAR_STYLES: readonly AvatarOption<EarStyle>[] = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'abano', label: 'Abano' },
+  { id: 'pontuda', label: 'Pontuda' },
+  { id: 'pequena', label: 'Pequena' },
+  { id: 'brinco_argola', label: 'Argola' },
+  { id: 'alargador', label: 'Alargador' },
+] as const;
+
+export const AVATAR_BEARD_STYLES: readonly AvatarOption<BeardStyle>[] = [
+  { id: 'nenhuma', label: 'Sem Barba' },
+  { id: 'bigode_fino', label: 'Bigode Fino' },
+  { id: 'bigode_cheio', label: 'Bigodão' },
+  { id: 'cavanhaque', label: 'Cavanhaque' },
+  { id: 'barba_por_fazer', label: 'Por Fazer' },
+  { id: 'barba_lenhador', label: 'Lenhador' },
+  { id: 'barba_longa', label: 'Barbona' },
+  { id: 'costeletas', label: 'Costeletas' },
 ] as const;
 
 export const AVATAR_FACE_SHAPES: readonly AvatarOption<FaceShape>[] = [

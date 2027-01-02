@@ -130,7 +130,7 @@ export class PixelPainter {
     return this.buffer[iy]![ix] ?? null;
   }
 
-  hline(x0: number, x1: number, y: number, color: string): this {
+  hline(x0: number, x1: number, y: number, color: string | null): this {
     const iy = Math.round(y);
     if (iy < 0 || iy >= this.height) return this;
     const minX = Math.max(0, Math.round(Math.min(x0, x1)));
@@ -139,7 +139,7 @@ export class PixelPainter {
     return this;
   }
 
-  vline(x: number, y0: number, y1: number, color: string): this {
+  vline(x: number, y0: number, y1: number, color: string | null): this {
     const ix = Math.round(x);
     if (ix < 0 || ix >= this.width) return this;
     const minY = Math.max(0, Math.round(Math.min(y0, y1)));
@@ -148,7 +148,7 @@ export class PixelPainter {
     return this;
   }
 
-  rect(x: number, y: number, w: number, h: number, color: string): this {
+  rect(x: number, y: number, w: number, h: number, color: string | null): this {
     const x0 = Math.max(0, Math.round(x));
     const y0 = Math.max(0, Math.round(y));
     const x1 = Math.min(this.width - 1, Math.round(x + w - 1));
@@ -201,7 +201,7 @@ export class PixelPainter {
     return this;
   }
 
-  ellipse(cx: number, cy: number, rx: number, ry: number, color: string): this {
+  ellipse(cx: number, cy: number, rx: number, ry: number, color: string | null): this {
     if (rx <= 0 || ry <= 0) return this.px(cx, cy, color);
     const minY = Math.max(0, Math.floor(cy - ry));
     const maxY = Math.min(this.height - 1, Math.ceil(cy + ry));
@@ -222,7 +222,7 @@ export class PixelPainter {
   /**
    * Scanline polygon fill inteiro (perfeito para capas, chamas, ângulos isométricos e silhuetas!).
    */
-  poly(points: readonly Point2D[], color: string): this {
+  poly(points: readonly Point2D[], color: string | null): this {
     if (points.length < 3) return this;
     let minY = this.height;
     let maxY = 0;

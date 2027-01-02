@@ -8,7 +8,8 @@ import {
 } from '@hero/shared';
 import { UiIcon } from '../components/UiIcon';
 import { useState } from 'react';
-import { HeroCanvas, resolveVisualItems } from '../components/HeroCanvas';
+import { resolveVisualItems } from '../components/HeroCanvas';
+import { HeroOnStage } from '../components/HeroOnStage';
 import { StatPixelIcon } from '../components/StatPixelIcon';
 import { useCountdown } from '../hooks/useCountdown';
 import { useClaimTraining, useStartTraining } from '../hooks/useGameData';
@@ -50,8 +51,8 @@ export function TrainingPage({ heroData }: TrainingPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2.5 px-3 pb-[86px] xl:pb-[106px] pt-14 xl:pt-[74px]">
-      <div className="flex items-center justify-between rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 px-4 py-2 text-white backdrop-blur-sm">
+    <div className="flex h-full flex-col gap-2.5 low:gap-1.5 px-3 pb-[86px] xl:pb-[106px] low:pb-[74px] pt-14 xl:pt-[74px]">
+      <div className="flex items-center justify-between rounded-xl border-[2.5px] border-slate-950 bg-slate-950/75 px-4 py-2 text-white low:py-1 backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <UiIcon name="dumbbell" className="h-8 w-8" />
           <div>
@@ -108,7 +109,7 @@ export function TrainingPage({ heroData }: TrainingPageProps) {
 
       <div className="grid min-h-0 flex-1 grid-cols-12 items-center gap-3">
         {/* Left 2 stats */}
-        <div className="col-span-4 flex flex-col gap-2.5">
+        <div className="col-span-4 flex flex-col gap-2.5 low:gap-1.5">
           {STAT_KEYS.slice(0, 2).map((key) => {
             const currentValue = hero.stats[key];
             const duration = getTrainingDurationSeconds(currentValue);
@@ -139,16 +140,17 @@ export function TrainingPage({ heroData }: TrainingPageProps) {
 
         {/* Center Hero */}
         <div className="col-span-4 flex h-full min-h-0 items-end justify-center pb-0.5">
-          <HeroCanvas
+          <HeroOnStage
+            pet={heroData.equippedPet}
             poseId={hero.activePoseId}
             avatarConfig={hero.avatarConfig}
             visualItems={visualItems}
-            className="h-[96%] max-h-[460px] min-h-[280px] w-auto max-w-full shrink-0"
+            className="h-full max-h-[600px] min-h-0"
           />
         </div>
 
         {/* Right 2 stats */}
-        <div className="col-span-4 flex flex-col gap-2.5">
+        <div className="col-span-4 flex flex-col gap-2.5 low:gap-1.5">
           {STAT_KEYS.slice(2, 4).map((key) => {
             const currentValue = hero.stats[key];
             const duration = getTrainingDurationSeconds(currentValue);
@@ -199,17 +201,17 @@ function TrainingCard({
   onStart: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/78 p-3 text-white backdrop-blur-sm">
+    <div className="flex flex-col gap-2 low:gap-0.5 rounded-xl border-[2.5px] border-slate-950 bg-slate-950/78 p-3 low:px-2 low:py-1 text-white backdrop-blur-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <StatPixelIcon stat={statKey} className="h-9 w-9 shrink-0 xl:h-12 xl:w-12" />
+          <StatPixelIcon stat={statKey} className="h-9 w-9 shrink-0 low:h-7 low:w-7 xl:h-12 xl:w-12" />
           <h2 className="hq-title text-[10px] text-yellow-300 xl:text-2xl">{label}</h2>
         </div>
-        <span className="rounded-lg border-2 border-slate-950 bg-sky-300 px-2.5 py-0.5 text-base font-extrabold tabular-nums xl:text-2xl text-slate-950">
+        <span className="rounded-lg border-2 border-slate-950 bg-sky-300 px-2.5 py-0.5 text-base low:py-0 low:text-sm font-extrabold tabular-nums xl:text-2xl text-slate-950">
           {value}
         </span>
       </div>
-      <div className="flex items-center justify-between text-[11px] xl:text-sm font-bold text-slate-300">
+      <div className="flex items-center justify-between text-[11px] low:text-[10px] xl:text-sm font-bold text-slate-300">
         <span>Duração: {duration}s</span>
         <span className="text-sky-300">Custo: {TRAINING_ENERGY_COST} Energia</span>
       </div>
@@ -217,7 +219,7 @@ function TrainingCard({
         type="button"
         disabled={disabled}
         onClick={onStart}
-        className="hq-button w-full cursor-pointer bg-sky-500 py-1.5 text-xs xl:text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="hq-button w-full cursor-pointer bg-sky-500 py-1.5 low:py-0.5 text-xs xl:text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {buttonText}
       </button>

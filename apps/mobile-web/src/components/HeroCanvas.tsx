@@ -6,6 +6,7 @@ import {
   drawGripBehindWeapon192,
   drawGripOverWeapon192,
 } from '../assets/pixel/handSprites';
+import { drawHangingBeard192 } from '../assets/pixel/faceSprites';
 import {
   HERO_PIXEL_HEIGHT,
   HERO_PIXEL_WIDTH,
@@ -16,15 +17,16 @@ import {
   drawPajamaShort192,
   drawPajamaTank192,
   getArmRadii,
-  isFlatWeapon,
+  getGripStyle,
   isGripping,
   resolveHeroSkeleton192,
 } from '../assets/pixel/heroPixelSprites';
 import { PIXEL_INK, PixelPainter, PixelSpriteSvg } from '../assets/pixel/pixelEngine';
-import { drawSuitSleeve192, drawWornSuit192 } from '../assets/pixel/suitSprites';
+import { drawSuitSleeve192, drawWornSuit192, getSuitPattern } from '../assets/pixel/suitSprites';
 import { drawWornBelt192 } from '../assets/pixel/beltSprites';
 import {
   drawWornBoots192,
+  drawWornBootsBehind192,
   drawWornCape192,
   drawWornHead192,
   drawWornWeapon192,
@@ -36,6 +38,8 @@ export interface HeroCanvasProps {
   visualItems: readonly HeroInventoryItem[];
   className?: string;
   svgRef?: Ref<SVGSVGElement>;
+  /** Recorte da grade 192×256 (ex.: só o rosto, para retratos). */
+  viewBox?: string;
 }
 
 /**
@@ -88,7 +92,7 @@ function tuckHairUnderHelmet(hair: PixelPainter, head: { x: number; y: number },
 
 /**
  * Personagem Ultra-Hi-Bit Pixel Art 2.5D (192×256 — 2× mais resolução!):
- * - 5 formatos de rosto, 6 olhos, 6 sobrancelhas, 6 bocas e 17 cabelos montados por mechas
+ * - 5 formatos de rosto, 11 olhos, 11 bocas, 10 narizes, orelhas, barbas e 17 cabelos montados por mechas
  * - Mãos e pés montados dedo a dedo; com arma, a palma vai atrás do cabo e os dedos por cima
  */
 export function HeroCanvas({
@@ -97,6 +101,7 @@ export function HeroCanvas({
   visualItems,
   className = 'h-48 w-40',
   svgRef,
+  viewBox,
 }: HeroCanvasProps) {
   const capeKey = getSlotAssetKey(visualItems, 'cape');
   const headKey = getSlotAssetKey(visualItems, 'head');
@@ -113,8 +118,9 @@ export function HeroCanvas({
   const runs = useMemo(() => {
     const canvas = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
     const ramps = buildAvatarRamps(avatarConfig);
-    const hideTopHair = Boolean(headKey?.includes('capacete'));
+    const hideTopHair = Boolean(headKey && /capacete|capuz/.test(headKey));
     const armRadii = getArmRadii(gender);
+    const handRamp = (suitKey && getSuitPattern(suitKey).gloves) || ramps.skin;
     // A tampa de panela assenta no topo da cabeça: nada de cabelo atravessando o metal
     const hairTopY = headKey?.includes('panela') ? sk.head.y - 20 : 0;
     const hideEyes = Boolean(headKey?.includes('juliet'));
@@ -134,6 +140,11 @@ export function HeroCanvas({
       drawWornCape192(canvas, sk, capeKey);
     }
 
+    // Fundo do cano das botas: a perna entra nele
+    if (bootsKey) {
+      drawWornBootsBehind192(canvas, sk, bootsKey);
+    }
+
     // 3. Cabelo traseiro
     const hairBackBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
     drawHairBack192(hairBackBuf, sk, avatarConfig.hairStyle, ramps.hair, ramps.short);
@@ -144,7 +155,7 @@ export function HeroCanvas({
 
     // 4. Corpo contínuo volumétrico + cabeça + formato de rosto + feições 192×256
     const bodyBuf = new PixelPainter(HERO_PIXEL_WIDTH, HERO_PIXEL_HEIGHT);
-    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey));
+    drawBaseBody192(bodyBuf, sk, avatarConfig, ramps.skin, Boolean(bootsKey), hideTopHair, handRamp);
     bodyBuf.outline(PIXEL_INK, 2);
     drawFaceFeatures192(bodyBuf, sk, avatarConfig, ramps.skin, hideEyes);
     if (!headKey || hideEyes) drawScalpShine192(bodyBuf, sk, avatarConfig.hairStyle);
@@ -175,10 +186,18 @@ export function HeroCanvas({
       drawWornBelt192(canvas, sk, gender, beltKey);
     }
 
+    // Barba comprida cai por cima da roupa, mas os braços continuam na frente dela
+    drawHangingBeard192(canvas, sk, avatarConfig, ramps.hair);
+
     // 8. Braços que passam na frente da roupa
     if (sk.crossedArms) {
-      drawCrossedArmsFront192(canvas, sk, gender, ramps.skin, (arm) => {
-        if (suitKey) drawSuitSleeve192(arm, sk.lShoulder, sk.lElbow, gender, suitKey);
+      drawCrossedArmsFront192(canvas, sk, gender, ramps.skin, handRamp, (arm, which) => {
+        if (!suitKey) return;
+        const joints =
+          which === 'over'
+            ? { shoulder: sk.lShoulder, elbow: sk.lElbow, wrist: sk.lHand }
+            : { shoulder: sk.rShoulder, elbow: sk.rElbow, wrist: sk.rHand };
+        drawSuitSleeve192(arm, joints, gender, suitKey, which === 'over' ? 'full' : 'forearm');
       });
     } else {
       for (const side of [-1, 1] as const) {
@@ -193,11 +212,18 @@ export function HeroCanvas({
           side,
           ramps.skin,
           armRadii,
+          handRamp,
+          (buf, wrist) => {
+            if (!suitKey) return;
+            const shoulder = isLeft ? sk.lShoulder : sk.rShoulder;
+            const elbow = isLeft ? sk.lElbow : sk.rElbow;
+            drawSuitSleeve192(buf, { shoulder, elbow, wrist }, gender, suitKey, 'forearm');
+          },
         );
       }
     }
 
-    // 9. Botas / Sandálias
+    // 9. Frente das botas / sandálias
     if (bootsKey) {
       drawWornBoots192(canvas, sk, bootsKey);
     }
@@ -209,10 +235,10 @@ export function HeroCanvas({
 
     // 11. Palma atrás do cabo, arma no meio, dedos e polegar por cima
     if (heldWeaponKey) {
-      const flat = isFlatWeapon(heldWeaponKey);
-      drawGripBehindWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+      const style = getGripStyle(heldWeaponKey);
+      drawGripBehindWeapon192(canvas, sk, handRamp, armRadii.hand, style);
       drawWornWeapon192(canvas, sk, heldWeaponKey);
-      drawGripOverWeapon192(canvas, sk, ramps.skin, armRadii.hand, flat);
+      drawGripOverWeapon192(canvas, sk, handRamp, armRadii.hand, style);
     }
 
     return canvas.compileRuns();
@@ -234,7 +260,8 @@ export function HeroCanvas({
       width={HERO_PIXEL_WIDTH}
       height={HERO_PIXEL_HEIGHT}
       runs={runs}
-      className={`hero-pixel-idle ${className}`}
+      {...(viewBox ? { viewBox } : {})}
+      className={`${viewBox ? '' : 'hero-pixel-idle'} ${className}`}
       ariaLabel={`Herói Ultra-Hi-Bit 2.5D na pose ${sk.label}${isHoldingWeapon ? ' com arma' : ''}`}
     />
   );
